@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Junimo.Engine.Output;
 using Junimo.Engine.Performance;
 using JunimoOrchestra.Songs;
 using MeltySynth;
@@ -22,7 +23,8 @@ namespace JunimoOrchestra.Audio
     /// the sample of the frame on screen, skipping ahead when the game caught up after a hitch, and waiting a moment
     /// (silence) when it ran dry. The sources are the open one (the mod's SoundFont, a MeltySynth per strip) or, where
     /// configured, the retro one: MU2000s in a local S-MU2000 build with the player's own ROMs (music/engine/retro),
-    /// which never ship with the mod.
+    /// or the plugin one: some strips on the player's own software instrument (music/engine/plugin), the rest open.
+    /// Neither the emulator, the ROMs nor the instrument ship with the mod.
     /// </summary>
     internal sealed class SongPlayer
     {
@@ -169,6 +171,13 @@ namespace JunimoOrchestra.Audio
                     return new RetroRack(cfg.RetroHelper, cfg.RetroRoms, strips);
                 this.log("The retro source isn't set up (RetroHelper, RetroRoms in config.json): playing the open one.");
             }
+            bool plugin = false;
+            if (string.Equals(cfg.SongSource, "plugin", StringComparison.OrdinalIgnoreCase))
+            {
+                plugin = File.Exists(cfg.PluginHelper) && File.Exists(cfg.PluginPreset);
+                if (!plugin)
+                    this.log("The plugin source isn't set up (PluginHelper, PluginPreset): playing the open one.");
+            }
             for (int waited = 0; this.font() == null; waited += 50)
             {
                 if (this.fontError() is string error)
@@ -177,6 +186,9 @@ namespace JunimoOrchestra.Audio
                     throw new TimeoutException("the SoundFont is still loading");
                 Thread.Sleep(50);
             }
+            if (plugin)
+                return new SplitRack(song.Mix, this.font()!, cfg.PluginHelper, cfg.PluginPath, cfg.PluginPreset,
+                                     cfg.PluginStrips.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
             return new MeltyRack(this.font()!, strips);
         }
 

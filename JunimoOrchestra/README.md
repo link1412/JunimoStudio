@@ -3,7 +3,7 @@
 17 instrument blocks for Stardew Valley that play every General MIDI instrument. Walk past a block and it plays;
 right-click it to tune it in a strawberry-milk panel. Three kinds of Junimo can play them too.
 
-**[中文说明](README.zh.md)** · **[Download](https://github.com/link1412/JunimoStudio/releases)**
+**[中文说明](README.zh.md)** · **[Download](https://github.com/link1412/JunimoStudio/releases)** · **[Nexus Mods](https://www.nexusmods.com/stardewvalley/mods/53635)**
 
 ![A row of all 17 blocks on the beach](docs/screenshots/blocks.png)
 
@@ -105,6 +105,29 @@ They go in `Mods/[JO] Custom` (its `README.txt` has the details):
 - **Sharing**: copy the folder and give the copy a name and UniqueID of its own. Any number of these can be installed
   side by side.
 
+## Your own VST® 3 instruments (macOS, beta)
+
+<img src="docs/vst-compatible.png" alt="VST Compatible" width="130" align="right">
+
+In the 1.1.0 beta, the piano blocks (pianos, electric pianos, harpsichord, clavinet) and the drum kit blocks can play VST3
+instruments installed on your Mac instead of the SoundFont: one instrument for all the piano blocks, one for all the drum
+kits.
+
+1. From the same [release](https://github.com/link1412/JunimoStudio/releases) as the mod, also download
+   `JunimoOrchestra-VST3-macOS` and unzip it into `Mods`. You get a folder called `[JO] VST3`, next to `JunimoOrchestra`.
+2. Right-click a piano or drum kit block, open **Global** and pick the instrument with ‹ › on the last line.
+3. The first time, macOS stops `junimo-vst3`, the program that runs the instrument, because Apple hasn't notarized it.
+   Close the message, open System Settings > Privacy & Security, click **Allow Anyway** (or **Open Anyway**) next to
+   `junimo-vst3`, then click **!** in the Global tab. If macOS asks once more, let it open.
+4. No sound? Many instruments start without a patch: click **…** to open the instrument's window and pick one. Closing the
+   window keeps it.
+
+<img src="docs/screenshots/en-vst3.png" alt="The Global tab, with Keyscape picked on the last line" width="470">
+
+A block's volume and its distance become how hard it strikes the notes. If the instrument crashes or can't be loaded, the
+blocks go back to the SoundFont. In multiplayer, the others hear their own sounds. Tried so far: Keyscape and sfizz in the
+game, and Pianoteq 9 and Surge outside it.
+
 ## Settings
 
 In the Global tab, in [Generic Mod Config Menu](https://www.nexusmods.com/stardewvalley/mods/5098) (optional), and in
@@ -120,6 +143,8 @@ In the Global tab, in [Generic Mod Config Menu](https://www.nexusmods.com/starde
 | `AutoLearnRecipes` | true | Learn the recipes automatically |
 | `SpeedSlower` / `SpeedFaster` / `SpeedReset` | `[` / `]` / `\` | Walking speed keys |
 | `SoundFont` | `""` | Empty for the built-in one; `<pack's UniqueID>/<file>` or a full path |
+| `FastAudio` | true | macOS: blocks sound sooner after your step. Turn it off if the sound crackles |
+| `KeyboardPlugin` / `DrumPlugin` | `""` | macOS: the VST3 instrument for the piano / drum kit blocks (full path); empty for the SoundFont |
 
 The save's tempo, reach, reverb space and key are stored in the save.
 
@@ -138,8 +163,8 @@ The save's tempo, reach, reverb space and key are stored in the save.
 
 ## Compatibility
 
-- Stardew Valley 1.6 with SMAPI 4.0+, mouse and keyboard, English and Chinese. Tested on macOS; the sound goes
-  through the game's own audio output, so Windows and Linux should work the same.
+- Stardew Valley 1.6 with SMAPI 4.0+, mouse and keyboard, English and Chinese. Tested on macOS. On Windows and Linux the
+  sound goes through the game's own audio output and should work the same; VST3 instruments are for macOS only.
 - Multiplayer hasn't been tested much yet. A block keeps its setup on itself, so everyone with the mod hears the same
   tune; the save's tempo, reach, space and key are the host's for now.
 
@@ -149,6 +174,8 @@ The save's tempo, reach, reverb space and key are stored in the save.
   (`assets/licenses/GeneralUser-GS-LICENSE.txt`).
 - Synthesizer: **MeltySynth 2.4.1** by Nobuaki Tanaka, MIT license (`assets/licenses/MeltySynth-LICENSE.txt`), with a
   few changes, built into `Junimo.Engine.dll` under our own assembly name so it never clashes with another mod's copy.
+- VST3 instruments: run by our own `junimo-vst3`, built with Steinberg's VST 3 SDK 3.8.1, MIT license
+  (`LICENSE-VST3-SDK.txt` in `[JO] VST3`). VST is a registered trademark of Steinberg Media Technologies GmbH.
 - All the art is drawn by code (`art/`). The mod's own code: MIT license (`LICENSE`). Stardew Valley and its Junimos
   belong to ConcernedApe.
 

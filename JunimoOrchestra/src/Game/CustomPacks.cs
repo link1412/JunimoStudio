@@ -11,11 +11,12 @@ namespace JunimoOrchestra.Game
     /// manifest's ContentPackFor is this mod (the release zip comes with an empty one, [JO] Custom, from custom-pack/).
     /// An update replaces the mod's own folder, so nothing in it would last. A pack's textures/ holds pictures that
     /// replace ours, by file name and at our size; its soundfonts/ holds SoundFonts to pick from beside the built-in one.
-    /// </summary>
+    /// The VST3 host for Macs is one of these packs too.</summary>
     internal sealed class CustomPacks
     {
         public const string TexturesFolder = "textures";
         public const string SoundFontsFolder = "soundfonts";
+        private const string VstHostPack = "link1412.JunimoOrchestra.VST3";
 
         private readonly IModHelper helper;
         private readonly IMonitor monitor;
@@ -80,6 +81,12 @@ namespace JunimoOrchestra.Game
                 ? Path.Combine(pack.DirectoryPath, SoundFontsFolder, choice[(slash + 1)..])
                 : null;
         }
+
+        /// <summary>The VST3 host, which Mac players download as a pack of its own, [JO] VST3 (vst3-pack/); null if it isn't
+        /// there. It's a program, so no other pack's will do.</summary>
+        public string? VstHost
+            => this.packs.FirstOrDefault(p => p.Manifest.UniqueID == VstHostPack) is IContentPack pack
+                && Path.Combine(pack.DirectoryPath, "junimo-vst3") is string file && File.Exists(file) ? file : null;
 
         /// <summary>The SoundFont files in a folder, by name (SF3 too, so picking one says why it can't play); none if
         /// there's no folder.</summary>

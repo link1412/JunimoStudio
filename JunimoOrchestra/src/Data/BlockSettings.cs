@@ -65,7 +65,7 @@ namespace JunimoOrchestra.Data
         public string? Look;
 
         /// <summary>Staging for film sets (optional, comma separated): "hide" = invisible until first played, "ghost" = never
-        /// seen at all (only heard),
+        /// seen at all (only heard), "grow" = dressed as a crop, seed in the ground until first played, then up it comes,
         /// "bye:T" = vanish T game ticks after being played, "relay:dx:dy:T" = play the block at (x+dx, y+dy) T ticks later,
         /// "rest:T" = a Junimo musician puts its instrument away T ticks after being played, "dance:P[:O]" = the beat (P ticks,
         /// the first one O ticks after being played) it sways to while playing and dances to once resting, "still:A:B" =

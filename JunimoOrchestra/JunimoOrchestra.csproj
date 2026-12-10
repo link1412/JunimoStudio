@@ -3,7 +3,7 @@
   <PropertyGroup>
     <AssemblyName>JunimoOrchestra</AssemblyName>
     <RootNamespace>JunimoOrchestra</RootNamespace>
-    <Version>1.0.0</Version>
+    <Version>1.1.0-beta.1</Version>
     <TargetFramework>net6.0</TargetFramework>
     <LangVersion>12</LangVersion> <!-- C# 13+/14 span overload rules break MeltySynth (in the engine) -->
     <Nullable>enable</Nullable>
@@ -30,6 +30,8 @@
     <None Update="assets\**\*" CopyToOutputDirectory="PreserveNewest" />
     <None Update="i18n\*.json" CopyToOutputDirectory="PreserveNewest" />
     <None Update="LICENSE" CopyToOutputDirectory="PreserveNewest" />
+    <!-- the VST3 host (music/engine/plugin; macOS), when it has been built; players get it as a pack of its own (vst3-pack/) -->
+    <None Include="..\music\out\junimo-vst3" Condition="Exists('..\music\out\junimo-vst3')" Link="bin\junimo-vst3" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <!-- The built-in SoundFont isn't in the repo (see music/engine/README.md). assets/soundfonts/GeneralUser-GS.sf2 links

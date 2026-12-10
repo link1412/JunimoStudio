@@ -37,6 +37,16 @@ namespace JunimoOrchestra.Game
             harmony.Patch(
                 AccessTools.Method(typeof(SObject), nameof(SObject.placementAction)),
                 prefix: new HarmonyMethod(typeof(Patches), nameof(PlacementAction_Prefix)));
+            harmony.Patch(
+                AccessTools.Constructor(typeof(CraftingRecipe), new[] { typeof(string), typeof(bool) }),
+                postfix: new HarmonyMethod(typeof(Patches), nameof(CraftingRecipe_Postfix)));
+        }
+
+        /// <summary>A Junimo's recipe takes nothing (see <see cref="JunimoKinds.NoIngredients"/>).</summary>
+        private static void CraftingRecipe_Postfix(CraftingRecipe __instance)
+        {
+            if (JunimoKinds.FromItemId(__instance.name) != null)
+                __instance.recipeList.Clear();
         }
 
         /// <summary>A Junimo item is placed as a block (<see cref="Families.JunimoStart"/>) with its look; the stack it came

@@ -111,7 +111,7 @@ namespace JunimoOrchestra.Game
                     foreach (Family family in Families.All)
                         data[family.ItemId] = $"{Families.BlockRecipe}/Home/{family.ItemId} {Families.CraftYield}/false/null/{this.ItemName(family)}";
                     foreach (JunimoKind kind in JunimoKinds.All)   // free: the Junimos' thanks
-                        data[kind.ItemId] = $"/Home/{kind.ItemId} {Families.CraftYield}/false/null/{this.ItemName(kind)}";
+                        data[kind.ItemId] = $"{JunimoKinds.NoIngredients}/Home/{kind.ItemId} {Families.CraftYield}/false/null/{this.ItemName(kind)}";
                 });
             }
         }

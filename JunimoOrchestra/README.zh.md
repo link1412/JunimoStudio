@@ -2,7 +2,7 @@
 
 给星露谷加 17 种乐器方块，覆盖全部 General MIDI 音色。走过方块它就会响；右键打开草莓牛奶配色的调音面板。还有三种祝尼魔会帮你演奏。
 
-**[English](README.md)** · **[下载](https://github.com/link1412/JunimoStudio/releases)**
+**[English](README.md)** · **[下载](https://github.com/link1412/JunimoStudio/releases)** · **[N 网](https://www.nexusmods.com/stardewvalley/mods/53635)**
 
 ![海边一排 17 种方块](docs/screenshots/blocks.png)
 
@@ -84,6 +84,21 @@
 - **`textures/`**：和 `JunimoOrchestra/assets/textures/` 里的图同名同尺寸的 png 会替换掉原图：方块、祝尼魔、物品图标、面板、小音符都能换。也可以用 Content Patcher 改，它们是游戏资源 `Mods/link1412.JunimoOrchestra/Blocks`、`Items`、`Classical`、`Band`、`Orchestra`、`UI`、`Fx`。
 - **分享**：复制一份这个文件夹，起个自己的名字和 UniqueID。这样的文件夹可以同时装好几个。
 
+## 用你自己的 VST® 3 乐器（macOS，测试版）
+
+<img src="docs/vst-compatible.png" alt="VST Compatible" width="130" align="right">
+
+1.1.0 的测试版里，钢琴类方块（钢琴、电钢琴、大键琴、击弦古钢琴）和鼓组方块可以不用音色库，改用你 Mac 上装好的 VST3 乐器发声：钢琴类方块共用一个乐器，鼓组方块共用另一个。
+
+1. 在模组的同一个[发布页](https://github.com/link1412/JunimoStudio/releases)再下载 `JunimoOrchestra-VST3-macOS`，解压到 `Mods`，会得到 `[JO] VST3` 文件夹，和 `JunimoOrchestra` 并排。
+2. 右键一个钢琴类或鼓组方块，打开**全局**页，在最下面一行用 ‹ › 选乐器。
+3. 第一次用时，macOS 会拦下 `junimo-vst3`（负责跑乐器的程序），因为它没有经过苹果公证。关掉提示，打开「系统设置 > 隐私与安全性」，在 `junimo-vst3` 旁边点**仍然允许**（或**仍要打开**），再回到全局页点 **!**。系统再问一次的话，选打开。
+4. 没有声音？很多乐器一开始没有选音色：点 **…** 打开乐器的窗口，选一个音色。关上窗口就记住了。
+
+<img src="docs/screenshots/zh-vst3.png" alt="全局页，最下面一行选了 Keyscape" width="470">
+
+方块的音量和离你的远近，会变成它弹得多用力。乐器崩溃或者加载不了时，方块改回用音色库。联机时别人听到的是他们自己的音色。目前试过的：在游戏里是 Keyscape 和 sfizz，在游戏外是 Pianoteq 9 和 Surge。
+
 ## 设置
 
 都在面板的全局页、[Generic Mod Config Menu](https://www.nexusmods.com/stardewvalley/mods/5098)（可选）和 `config.json` 里：
@@ -98,6 +113,8 @@
 | `AutoLearnRecipes` | true | 自动学会配方 |
 | `SpeedSlower` / `SpeedFaster` / `SpeedReset` | `[` / `]` / `\` | 走路速度的按键 |
 | `SoundFont` | `""` | 留空 = 自带的；`内容包 UniqueID/文件名`，或者完整路径 |
+| `FastAudio` | true | macOS：走到方块旁边后更快出声。有爆音就关掉 |
+| `KeyboardPlugin` / `DrumPlugin` | `""` | macOS：钢琴类 / 鼓组方块用的 VST3 乐器（完整路径）；留空 = 用音色库 |
 
 存档的速度、触发距离、混响空间、移调存在存档里。
 
@@ -116,13 +133,14 @@
 
 ## 兼容性
 
-- 星露谷 1.6 + SMAPI 4.0 以上，鼠标和键盘，中文和英文界面。在 macOS 上测过；声音走游戏自己的音频输出，Windows 和 Linux 应该一样能用。
+- 星露谷 1.6 + SMAPI 4.0 以上，鼠标和键盘，中文和英文界面。在 macOS 上测过；Windows 和 Linux 上声音走游戏自己的音频输出，应该一样能用。VST3 乐器只有 macOS 能用。
 - 联机还没有充分测试。每个方块的设置存在方块自己身上，装了模组的玩家听到的是同一个调子；存档的速度、触发距离、空间、移调暂时只对房主有效。
 
 ## 致谢与许可
 
 - 音色库：**GeneralUser GS v2.0.3** by S. Christian Collins，可自由使用和随软件分发（`assets/licenses/GeneralUser-GS-LICENSE.txt`）。
 - 合成器：**MeltySynth 2.4.1** by Nobuaki Tanaka，MIT 许可（`assets/licenses/MeltySynth-LICENSE.txt`），有几处修改，编进 `Junimo.Engine.dll`，程序集名是我们自己的，不会和其他带 MeltySynth 的模组冲突。
+- VST3 乐器：由我们自己的 `junimo-vst3` 来跑，用 Steinberg 的 VST 3 SDK 3.8.1 编成，MIT 许可（`[JO] VST3` 里的 `LICENSE-VST3-SDK.txt`）。VST 是 Steinberg Media Technologies GmbH 的注册商标。
 - 所有贴图都是用代码画的（`art/`）。模组自己的代码：MIT 许可（`LICENSE`）。星露谷和祝尼魔属于 ConcernedApe。
 
 从源码构建：见 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)。

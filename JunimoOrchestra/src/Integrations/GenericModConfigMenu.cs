@@ -29,6 +29,8 @@ namespace JunimoOrchestra.Integrations
             {
                 mod.SaveConfig();
                 mod.ApplySoundFont();
+                mod.ApplyOutput();
+                mod.ApplyPlugins();
             });
             api.AddNumberOption(mod.ModManifest, () => mod.Config.MasterVolume, v => mod.Config.MasterVolume = v,
                 () => tr.Get("config.master-volume"), min: 0, max: 127);
@@ -42,6 +44,9 @@ namespace JunimoOrchestra.Integrations
             api.AddTextOption(mod.ModManifest, () => mod.Config.SoundFont, v => mod.Config.SoundFont = v, () => tr.Get("config.soundfont"),
                 () => tr.Get("config.soundfont.tip"), mod.SoundFontChoices().ToArray(),
                 v => v.Length == 0 ? tr.Get("config.soundfont.builtin") : System.IO.Path.GetFileName(v));
+            if (OperatingSystem.IsMacOS())
+                api.AddBoolOption(mod.ModManifest, () => mod.Config.FastAudio, v => mod.Config.FastAudio = v, () => tr.Get("config.fast-audio"),
+                    () => tr.Get("config.fast-audio.tip"));
             api.AddKeybindList(mod.ModManifest, () => mod.Config.SpeedSlower, v => mod.Config.SpeedSlower = v,
                 () => tr.Get("config.speed-slower"), () => tr.Get("config.speed.tip"));
             api.AddKeybindList(mod.ModManifest, () => mod.Config.SpeedFaster, v => mod.Config.SpeedFaster = v,

@@ -84,8 +84,23 @@ python3 mockup11.py    # 各版本的界面示意图（mockup*.py），不用开
 | `hud 0\|1` | 隐藏 / 显示 HUD |
 | `zoom 世界 [界面]` | 改缩放（只在内存里），例如 `zoom 1 1` 截出不模糊的像素图；截完改回原来的值 |
 | `shot 文件.png` | 截取整帧（后备缓冲区原尺寸） |
-| `capture 秒 文件.wav` | 录模组的实时输出 |
+| `capture 秒 文件.wav` | 录模组的实时输出（断流的地方是静音） |
+| `audio [fast\|game]` | 输出和时间的情况：几块、断流几次、触发到听见多少毫秒、其中多少是帧抖动的余量；可以换低延迟输出或游戏的输出 |
+| `plugin [文件.vst3\|off\|window\|close]` | 键盘类方块的 VST3 乐器：选、关、开关它的窗口；报告状态、延迟、没赶上几块、重启几次 |
 | `exit` | 退出游戏 |
+
+## VST3 宿主（macOS）
+
+钢琴类和鼓组方块的插件乐器由单独的程序 `junimo-vst3` 跑，源码在 `../music/engine/plugin`，改之前先读那里的 `DESIGN.md`。
+要 Xcode 的命令行工具：
+
+```sh
+cd ../music/engine/plugin
+./fetch_sdk.sh && make -j4     # 下载 Steinberg 的 SDK，编出 ../../out/junimo-vst3
+```
+
+编过以后，编模组时会把它带进模组文件夹的 `bin/`，开发时用的就是这一份。玩家的主包里没有它：Mac 玩家另外下载
+`JunimoOrchestra-VST3-macOS`，解压出来的 `[JO] VST3` 是 `vst3-pack/` 加上这个程序，也是这个模组的内容包。
 
 ## 示例存档
 

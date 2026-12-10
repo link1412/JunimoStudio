@@ -13,6 +13,9 @@ namespace JunimoOrchestra.Game
         /// <summary>Invisible until it's first played.</summary>
         public bool Hide { get; private set; }
 
+        /// <summary>Dressed as a crop, it's seed in the ground until it's first played, and comes up then.</summary>
+        public bool Grow { get; private set; }
+
         /// <summary>Never seen, only heard ("ghost"): nothing drawn, no puffs, no notes floating up.</summary>
         public bool Ghost { get; private set; }
 
@@ -49,11 +52,11 @@ namespace JunimoOrchestra.Game
         /// <summary>Game ticks after it's first played when a Junimo star pops up over it and it jumps for joy ("star:T").</summary>
         public IReadOnlyList<int> Stars { get; private set; } = Array.Empty<int>();
 
-        public bool Any => this.Hide || this.Ghost || this.Bye > 0 || this.Rest > 0 || this.Relays.Count > 0 || this.Still.Count > 0 || this.Conduct.Count > 0
+        public bool Any => this.Hide || this.Grow || this.Ghost || this.Bye > 0 || this.Rest > 0 || this.Relays.Count > 0 || this.Still.Count > 0 || this.Conduct.Count > 0
             || this.Bow > 0 || this.Stars.Count > 0;
 
         /// <summary>Whether the block needs to remember when it was first played.</summary>
-        public bool Timed => this.Hide || this.Bye > 0 || this.Rest > 0 || this.Still.Count > 0 || this.Conduct.Count > 0
+        public bool Timed => this.Hide || this.Grow || this.Bye > 0 || this.Rest > 0 || this.Still.Count > 0 || this.Conduct.Count > 0
             || this.Bow > 0 || this.Stars.Count > 0 || this.Dance > 0;
 
         /// <summary>Whether it holds still at this age (game ticks after it was first played).</summary>
@@ -97,6 +100,9 @@ namespace JunimoOrchestra.Game
                     {
                         case "hide":
                             stage.Hide = true;
+                            break;
+                        case "grow":
+                            stage.Grow = true;
                             break;
                         case "ghost":
                             stage.Ghost = true;

@@ -53,6 +53,7 @@ namespace JunimoOrchestra.UI
 
         // the SoundFonts as of opening the panel, and the font switched to (play the block once it's loaded)
         private List<string>? fontChoices;
+        private List<string>? pluginChoices;
         private int previewAfterFont = -1;
 
         // preview animation

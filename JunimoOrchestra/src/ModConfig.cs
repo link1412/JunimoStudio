@@ -29,6 +29,16 @@ namespace JunimoOrchestra
         /// see <see cref="Game.CustomPacks"/>), a full path, or empty for the built-in GeneralUser GS.</summary>
         public string SoundFont { get; set; } = "";
 
+        /// <summary>A VST3 instrument (its full path) the keyboard blocks play instead of the SoundFont, or empty
+        /// (<see cref="Audio.PluginInstrument"/>; macOS).</summary>
+        public string KeyboardPlugin { get; set; } = "";
+
+        /// <summary>The same for the drum kits: a VST3 drum instrument with its drums on the General MIDI keys, or empty.</summary>
+        public string DrumPlugin { get; set; } = "";
+
+        /// <summary>Play through the Mac's own audio output, which answers several times sooner than the game's (macOS).</summary>
+        public bool FastAudio { get; set; } = true;
+
         /// <summary>Movement speed keys (<see cref="Game.MoveSpeed"/>): slower and faster through 25–200%, with Shift by 5%.</summary>
         public KeybindList SpeedSlower { get; set; } = KeybindList.Parse("OemOpenBrackets");
         public KeybindList SpeedFaster { get; set; } = KeybindList.Parse("OemCloseBrackets");
@@ -40,8 +50,10 @@ namespace JunimoOrchestra
         ** Film tools only: set while the game runs (the debug bridge's "song source", the director's "set jo.Config..."),
         ** never written to config.json, so players see only their own settings.
         ****/
-        /// <summary>What plays song blocks: "open" (the mod's SoundFont) or "retro" (MU2000s: a local S-MU2000 build
-        /// with your own ROMs, see music/engine/retro; neither ships with the mod).</summary>
+        /// <summary>What plays song blocks: "open" (the mod's SoundFont), "retro" (MU2000s: a local S-MU2000 build
+        /// with your own ROMs, see music/engine/retro; neither ships with the mod) or "plugin" (the strips named in
+        /// <see cref="PluginStrips"/> on your own software instrument, say Keyscape, a VST3 plug-in run by
+        /// music/engine/plugin's junimo-vst3; the rest on the mod's SoundFont).</summary>
         [JsonIgnore]
         public string SongSource { get; set; } = "open";
 
@@ -52,5 +64,21 @@ namespace JunimoOrchestra
         /// <summary>The folder with your MU2000 ROMs.</summary>
         [JsonIgnore]
         public string RetroRoms { get; set; } = "";
+
+        /// <summary>The plugin source's helper program (music/engine/plugin's junimo-vst3).</summary>
+        [JsonIgnore]
+        public string PluginHelper { get; set; } = "";
+
+        /// <summary>The instrument's preset the plugin source loads (a .vstpreset).</summary>
+        [JsonIgnore]
+        public string PluginPreset { get; set; } = "";
+
+        /// <summary>The instrument itself (a .vst3).</summary>
+        [JsonIgnore]
+        public string PluginPath { get; set; } = "/Library/Audio/Plug-Ins/VST3/Keyscape.vst3";
+
+        /// <summary>The mix's strips the plugin plays, comma-separated (say "piano").</summary>
+        [JsonIgnore]
+        public string PluginStrips { get; set; } = "piano";
     }
 }

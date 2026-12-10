@@ -26,6 +26,7 @@ namespace JunimoOrchestra
         internal ModConfig Config = null!;
         internal WorldSettings World = new();
         internal SynthEngine Engine = null!;
+        internal PluginInstrument Plugin = null!, DrumPlugin = null!;
         internal BlockPlayer Player = null!;
         internal BlockVisuals Visuals = null!;
         internal ContentHooks ContentHooks = null!;
@@ -53,12 +54,33 @@ namespace JunimoOrchestra
             this.Config = helper.ReadConfig<ModConfig>();
             this.Packs = new CustomPacks(helper, this.Monitor);
 
-            this.Engine = new SynthEngine(message => this.Monitor.Log(message, LogLevel.Debug));
+            this.Engine = new SynthEngine(message => this.Monitor.Log(message, LogLevel.Debug))
+            {
+                Muted = Environment.GetEnvironmentVariable("JUNIMO_AUDIO") == "silent"   // tools/headless.sh
+            };
+            this.ApplyOutput();
             this.ApplySoundFont();
+            // a development build has the VST3 host in its own folder, if it has been built
+            string vstHost = Path.Combine(helper.DirectoryPath, "bin", "junimo-vst3");
+            if (!File.Exists(vstHost))
+                vstHost = this.Packs.VstHost ?? vstHost;
+            // 0.35 puts an instrument at its own level beside the boosted SoundFont
+            PluginInstrument Instrument(PluginRole role) => new(role, vstHost,
+                Path.Combine(Constants.DataPath, "JunimoOrchestra"), SynthEngine.SampleRate, 0.35f,
+                message => this.Monitor.Log(message, LogLevel.Info));
+            this.Plugin = Instrument(PluginRole.Keyboards);
+            this.DrumPlugin = Instrument(PluginRole.Drums);
+            this.Engine.Plugins = new[] { this.Plugin, this.DrumPlugin };
+            this.ApplyPlugins();
             this.Player = new BlockPlayer(this.Engine, () => this.Config, () => this.World);
             this.SongPlayer = new SongPlayer(() => this.Config, () => this.Engine.Font, () => this.Engine.LoadError,
                 message => this.Monitor.Log(message, LogLevel.Info));
             AppDomain.CurrentDomain.ProcessExit += (_, _) => this.SongPlayer.StopAll();   // the retro helper goes too
+            AppDomain.CurrentDomain.ProcessExit += (_, _) =>    // keeping their patches
+            {
+                this.Plugin.Dispose();
+                this.DrumPlugin.Dispose();
+            };
             this.ContentHooks = new ContentHooks(helper, this.Packs);
             this.Names = new SoundNames(helper.Translation, this.Engine);
             this.Visuals = new BlockVisuals(() => this.BlocksTexture, () => this.OrchestraTexture, () => this.ClassicalTexture, () => this.BandTexture);
@@ -157,6 +179,23 @@ namespace JunimoOrchestra
         }
 
         private string? requestedFont;
+
+        /// <summary>Choose the audio output: the Mac's own, unless the player would rather not; on a film set (VoyageMV's
+        /// director with one of its saves) the game's, which its music is timed for.</summary>
+        internal void ApplyOutput()
+        {
+            this.Engine.Filming = this.Helper.ModRegistry.IsLoaded("link1412.VoyageDirector")
+                && Constants.SaveFolderName?.StartsWith("MVSet_", StringComparison.Ordinal) == true;
+            this.Engine.UseGameOutput = this.Engine.Filming || !this.Config.FastAudio
+                || Environment.GetEnvironmentVariable("JUNIMO_AUDIO") == "game";
+        }
+
+        /// <summary>The player's instruments, as chosen in the config.</summary>
+        internal void ApplyPlugins()
+        {
+            this.Plugin.Choose(this.Config.KeyboardPlugin);
+            this.DrumPlugin.Choose(this.Config.DrumPlugin);
+        }
 
         /// <summary>A SoundFont problem in the player's language.</summary>
         internal string Describe(FontProblem problem)
@@ -305,6 +344,7 @@ namespace JunimoOrchestra
                 this.reportedLoadError = true;
                 this.Monitor.Log($"Instrument blocks will be silent: {this.Engine.LoadError}", LogLevel.Error);
             }
+            this.Engine.Tick(Game1.ticks);
             // the chosen SoundFont couldn't be loaded and the built-in one plays: say so once, where the player sees it
             if (!this.Engine.IsLoading && this.Engine.FontProblem is FontProblem problem && problem != this.reportedFontProblem && Context.IsWorldReady)
             {
@@ -312,6 +352,14 @@ namespace JunimoOrchestra
                 this.Monitor.Log($"Playing the built-in SoundFont instead: {problem}", LogLevel.Warn);
                 Game1.addHUDMessage(new HUDMessage(this.Helper.Translation.Get("hud.font-problem",
                     new { file = problem.File, problem = this.Describe(problem) }), HUDMessage.error_type));
+            }
+
+            foreach (PluginInstrument plugin in this.Engine.Plugins)
+            {
+                plugin.Update();
+                // the player's instrument has something to say (once in a world with no menu over it, where they'll see it)
+                if (Context.IsWorldReady && Game1.activeClickableMenu == null && plugin.TryTakeNews(out (string Message, string Name) news))
+                    Game1.addHUDMessage(new HUDMessage(this.Helper.Translation.Get("hud.plugin-" + news.Message, new { name = news.Name }), HUDMessage.error_type));
             }
 
             if (this.Engine.IsReady)
@@ -334,6 +382,7 @@ namespace JunimoOrchestra
                 this.triggers.Update();
                 if (this.relays.Count > 0)
                     this.RunRelays();
+                this.Engine.EndTick();
                 if (e.IsMultipleOf(60))
                     this.Visuals.Prune();
                 // after this frame's blocks: the songs' audio may go on up to the next frame
@@ -347,6 +396,7 @@ namespace JunimoOrchestra
         {
             this.World = (Context.IsMainPlayer ? this.Helper.Data.ReadSaveData<WorldSettings>(WorldSettings.SaveKey) : null) ?? new WorldSettings();
             this.World.Normalize();
+            this.ApplyOutput();
             this.LearnRecipes();
         }
 
@@ -365,6 +415,7 @@ namespace JunimoOrchestra
             this.relays.Clear();
             this.Visuals.Clear();
             this.World = new WorldSettings();
+            this.ApplyOutput();
             SpriteCache.Clear();
         }
     }

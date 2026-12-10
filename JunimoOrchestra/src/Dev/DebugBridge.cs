@@ -54,8 +54,28 @@ namespace JunimoOrchestra.Dev
             this.outPath = Path.Combine(dir, "out.txt");
         }
 
+        [System.Runtime.InteropServices.DllImport("libSDL2-2.0.0.dylib")]
+        private static extern void SDL_HideWindow(IntPtr window);
+
+        private bool unattended;
+
+        /// <summary>An instance run by tools/headless.sh: hide the window and let menus work as if it had focus.</summary>
+        private void RunUnattended()
+        {
+            this.unattended = true;
+            GameRunner.instance.InactiveSleepTime = TimeSpan.Zero;
+            new Harmony(this.mod.ModManifest.UniqueID + ".unattended").Patch(
+                AccessTools.PropertyGetter(typeof(Game1), nameof(Game1.IsActiveNoOverlay)),
+                postfix: new HarmonyMethod(typeof(DebugBridge), nameof(Focused_Postfix)));
+            SDL_HideWindow(GameRunner.instance.Window.Handle);
+        }
+
+        private static void Focused_Postfix(ref bool __result) => __result = true;
+
         public void Update()
         {
+            if (!this.unattended && Game1.ticks >= 5 && Environment.GetEnvironmentVariable("JUNIMO_HIDDEN") == "1")
+                this.RunUnattended();
             if (Context.IsWorldReady)
                 Game1.gameTimeInterval = 0; // freeze the clock: tests must never reach bedtime/saving
 
@@ -498,6 +518,37 @@ namespace JunimoOrchestra.Dev
                     }
                 }
 
+                case "plugin":
+                {
+                    // plugin [drums] [<file.vst3>|off|window|close]: the keyboard blocks' instrument (the drum kits') and how it is
+                    bool drums = a.Length > 1 && a[1] == "drums";
+                    string what = Rest(drums ? 2 : 1).Trim();
+                    Audio.PluginInstrument plugin = drums ? this.mod.DrumPlugin : this.mod.Plugin;
+                    if (what == "window")
+                        plugin.ShowWindow();
+                    else if (what == "close")
+                        plugin.CloseWindow();
+                    else if (what.Length > 0)
+                    {
+                        string path = what == "off" ? "" : what;
+                        if (drums)
+                            this.mod.Config.DrumPlugin = path;
+                        else
+                            this.mod.Config.KeyboardPlugin = path;
+                        this.mod.ApplyPlugins();
+                    }
+                    return $"{plugin.State} {plugin.Name} window={plugin.WindowOpen} available={plugin.Available} "
+                        + $"latency={plugin.Latency} missed={plugin.Missed} restarts={plugin.Restarts}";
+                }
+
+                case "audio": // the output and the timing; audio fast|game picks the output
+                    if (a.Length > 1)
+                    {
+                        this.mod.Config.FastAudio = a[1] == "fast";
+                        this.mod.ApplyOutput();
+                    }
+                    return this.mod.Engine.Status;
+
                 case "capture":
                 {
                     string path = this.Resolve(a[2]);
@@ -524,7 +575,8 @@ namespace JunimoOrchestra.Dev
                     return "";
 
                 // song load <id> <blocks.json> <mix.json> [reach] | song arm <id> | song capture <dir|off>
-                // | song source open | song source retro <smu_stream> <rom dir> | song status
+                // | song source open | song source retro <smu_stream> <rom dir>
+                // | song source plugin <junimo-vst3> <preset.vstpreset> [strip,...] | song status
                 case "song":
                     switch (a[1])
                     {
@@ -537,7 +589,14 @@ namespace JunimoOrchestra.Dev
                             return this.mod.SongPlayer.CaptureDir ?? "off";
                         case "source":
                             this.mod.Config.SongSource = a[2];
-                            if (a.Length > 4)
+                            if (a[2] == "plugin" && a.Length > 4)
+                            {
+                                this.mod.Config.PluginHelper = a[3];
+                                this.mod.Config.PluginPreset = a[4];
+                                if (a.Length > 5)
+                                    this.mod.Config.PluginStrips = a[5];
+                            }
+                            else if (a.Length > 4)
                             {
                                 this.mod.Config.RetroHelper = a[3];
                                 this.mod.Config.RetroRoms = a[4];

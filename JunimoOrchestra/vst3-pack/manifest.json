@@ -1,0 +1,9 @@
+{
+  "Name": "Junimo Orchestra: VST3",
+  "Author": "link1412",
+  "Version": "1.1.0-beta.1",
+  "Description": "Lets Junimo Orchestra's piano and drum kit blocks play your own VST3 instruments (macOS; see README.txt). 让钢琴类和鼓组方块用你自己的 VST3 乐器发声（macOS，见 README.txt）。",
+  "UniqueID": "link1412.JunimoOrchestra.VST3",
+  "ContentPackFor": { "UniqueID": "link1412.JunimoOrchestra", "MinimumVersion": "1.1.0-beta.1" },
+  "UpdateKeys": [ "GitHub:link1412/JunimoStudio" ]
+}

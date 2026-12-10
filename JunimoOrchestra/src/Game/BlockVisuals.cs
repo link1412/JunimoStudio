@@ -17,6 +17,7 @@ namespace JunimoOrchestra.Game
     {
         private const double HopSeconds = 0.28;
         private const double HopPixels = 3;   // at the top of the hop (it was 6, with 16% squash: too much)
+        private const int GrowTicks = 10;     // from seed to ripe, for a "grow" crop
 
         /// <summary>When each block's notes start and end (seconds of game time, as heard), and their pitches.</summary>
         private readonly Dictionary<(string Location, Vector2 Tile), PlayedNotes> notes = new();
@@ -240,6 +241,24 @@ namespace JunimoOrchestra.Game
             return crop;
         }
 
+        /// <summary>A "grow" crop this many game ticks after its first note: seed before it, then quickly up through its
+        /// phases.</summary>
+        private static void Grow(Crop crop, long? age, Vector2 tile)
+        {
+            int ripe = crop.phaseDays.Count - 1;
+            int phase = age is not long t ? 0 : t >= GrowTicks ? ripe : Math.Min(ripe, 1 + (int)(t * (ripe - 1) / GrowTicks));
+            if (phase == crop.currentPhase.Value)
+                return;
+            if (phase == ripe)
+            {
+                crop.growCompletely();
+                return;
+            }
+            crop.fullyGrown.Value = false;
+            crop.currentPhase.Value = phase;
+            crop.updateDrawMath(tile);
+        }
+
         /// <summary>Replacement for <see cref="SObject.draw(SpriteBatch,int,int,float)"/> for a placed block.</summary>
         public void Draw(SObject obj, Family family, SpriteBatch b, int x, int y, float alpha)
         {
@@ -320,6 +339,8 @@ namespace JunimoOrchestra.Game
             // set dressing: a crop grown in the ground ("crop:<seed id>"), hopping with its notes
             if (crop != null)
             {
+                if (Staging.Parse(BlockSettings.StageOf(obj)).Grow)
+                    Grow(crop, this.Age(obj, new Vector2(x, y)), new Vector2(x, y));
                 crop.drawWithOffset(b, new Vector2(x, y), Color.White * alpha, 0f, new Vector2(32, 32 + hop));
                 return;
             }

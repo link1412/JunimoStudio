@@ -201,7 +201,7 @@ namespace JunimoOrchestra.UI
             for (int i = 0; i < prefs.Length; i++)
             {
                 var p = prefs[i];
-                int y = OY + 36 + i * 12;
+                int y = OY + (this.mod.Plugin.Available ? 33 + i * 11 : 36 + i * 12);
                 this.ToggleSwitch(R, y, p.on, () =>
                 {
                     p.flip();
@@ -209,9 +209,76 @@ namespace JunimoOrchestra.UI
                 });
                 this.cv.Text(p.label, R + 22, y - 2, Ink, dy: 4);
             }
-            this.cv.Text(this.T("ui.global.font"), R, OY + 84, Ink2, dy: 2);
-            this.FontPicker(R, OY + 93, mint);
-            this.cv.Text(this.T("ui.global.gmcm"), R - 1, OY + 103, Ink3, dy: 4);
+            int fontY = this.mod.Plugin.Available ? 77 : 84;
+            this.cv.Text(this.T("ui.global.font"), R, OY + fontY, Ink2, dy: 2);
+            this.FontPicker(R, OY + fontY + 9, mint);
+            if (this.mod.Plugin.Available)
+                this.PluginPicker(R, OY + 99, mint);
+            else
+                this.cv.Text(this.T("ui.global.gmcm"), R - 1, OY + 103, Ink3, dy: 4);
+        }
+
+        /// <summary>‹ plug-in › ▢: the VST3 instrument the keyboard blocks play (the drum kits', in a drum kit's panel), and its
+        /// window (<see cref="Audio.PluginInstrument"/>).</summary>
+        private void PluginPicker(int x, int y, Ramp mint)
+        {
+            ModConfig config = this.mod.Config;
+            bool drums = this.settings.IsDrumKit;
+            Audio.PluginInstrument plugin = drums ? this.mod.DrumPlugin : this.mod.Plugin;
+            string chosen = drums ? config.DrumPlugin : config.KeyboardPlugin;
+            List<string> choices = this.pluginChoices ??= new List<string> { "" }.Concat(Audio.PluginInstrument.Installed()).ToList();
+            void Pick(int step)
+            {
+                int at = Math.Max(0, choices.IndexOf(chosen));
+                string next = choices[(at + step + choices.Count) % choices.Count];
+                if (drums)
+                    config.DrumPlugin = next;
+                else
+                    config.KeyboardPlugin = next;
+                this.mod.SaveConfig();
+                this.mod.ApplyPlugins();
+            }
+            this.StepButton(x, y + 1, "left", () => Pick(-1));
+            this.StepButton(x + 45, y + 1, "right", () => Pick(1));
+
+            Audio.PluginState state = plugin.State;
+            string label = chosen.Length == 0 ? this.T("ui.global.plugin.none")
+                : state == Audio.PluginState.Loading ? this.T("ui.global.font.loading")
+                : Path.GetFileNameWithoutExtension(chosen);
+            bool bad = plugin.Blocked || state is Audio.PluginState.Failed or Audio.PluginState.Silent;
+            bool hover = this.Region(x + 10, y, 34, 11, () => Pick(1));
+            this.cv.Spr($"pluginbox:{hover}", () => Px.Box(34, 11, 3, hover ? mint.O : Px.C("milk4"), White), x + 10, y);
+            this.cv.Text(PixCanvas.Fit(label, 31 * Z), x + 10, y, bad ? Px.C("rose2") : Ink, align: Align.Center, w: 34, dy: 6);
+
+            // its window: there when it's loaded; after a failure, or once macOS lets it run, the same button tries again
+            bool canOpen = state is Audio.PluginState.Silent or Audio.PluginState.Playing;
+            bool over = false;
+            if (canOpen || state == Audio.PluginState.Failed || plugin.Blocked)
+            {
+                over = this.Region(x + 55, y, 12, 11, () =>
+                {
+                    if (canOpen)
+                        plugin.ShowWindow();
+                    else
+                        plugin.Choose(chosen);
+                });
+                this.cv.Spr($"btn:12:11:milk:{over}", () => Px.Button(12, 11, "milk", over ? "hover" : "normal"), x + 55, y);
+                this.cv.Text(canOpen ? "…" : "!", x + 55, y, bad ? Px.C("rose2") : Ink, align: Align.Center, w: 12, dy: 2);
+            }
+
+            if (hover || over || plugin.Blocked || state == Audio.PluginState.Silent)    // these two wait for the player
+            {
+                string tip = this.T(over ? canOpen ? "ui.global.plugin.window" : "ui.global.plugin.retry"
+                    : state == Audio.PluginState.Silent ? "ui.global.plugin.silent"
+                    : plugin.Blocked ? "ui.global.plugin.blocked"
+                    : state == Audio.PluginState.Failed ? "ui.global.plugin.failed"
+                    : state == Audio.PluginState.Loading ? "ui.global.plugin.loading"
+                    : drums ? "ui.global.plugin.tip-drums" : "ui.global.plugin.tip");
+                int w = Math.Min(PixCanvas.Measure(tip) / Z + 10, 144);
+                int tx = Math.Clamp(x + 33 - w / 2, OX + 3, OX + 147 - w);
+                this.cv.Spr($"bubble:{w}:12", () => Px.Bubble(w, 12), tx, y - 13);
+                this.cv.Text(PixCanvas.Fit(tip, (w - 8) * Z), tx, y - 13, bad ? Px.C("rose2") : Ink, align: Align.Center, w: w, dy: 2);
+            }
         }
 
         /// <summary>‹ SoundFont ›: the built-in one and the content packs' (<see cref="ModEntry.SoundFontChoices"/>), in turn. A new one plays as soon
