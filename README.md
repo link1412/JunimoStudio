@@ -105,28 +105,31 @@ They go in `Mods/[JO] Custom` (its `README.txt` has the details):
 - **Sharing**: copy the folder and give the copy a name and UniqueID of its own. Any number of these can be installed
   side by side.
 
-## Your own VST® 3 instruments (macOS, beta)
+## Your own VST® 3 instruments (macOS and Windows, beta)
 
 <img src="JunimoOrchestra/docs/vst-compatible.png" alt="VST Compatible" width="130" align="right">
 
 In the 1.1.0 beta, the piano blocks (pianos, electric pianos, harpsichord, clavinet) and the drum kit blocks can play VST3
-instruments installed on your Mac instead of the SoundFont: one instrument for all the piano blocks, one for all the drum
-kits.
+instruments installed on your computer instead of the SoundFont: one instrument for all the piano blocks, one for all the
+drum kits.
 
 1. From the same [release](https://github.com/link1412/JunimoStudio/releases) as the mod, also download
-   `JunimoOrchestra-VST3-macOS` and unzip it into `Mods`. You get a folder called `[JO] VST3`, next to `JunimoOrchestra`.
+   `JunimoOrchestra-VST3-macOS` or `JunimoOrchestra-VST3-Windows` and unzip it into `Mods`. You get a folder called
+   `[JO] VST3`, next to `JunimoOrchestra`.
 2. Right-click a piano or drum kit block, open **Global** and pick the instrument with ‹ › on the last line.
-3. The first time, macOS stops `junimo-vst3`, the program that runs the instrument, because Apple hasn't notarized it.
-   Close the message, open System Settings > Privacy & Security, click **Allow Anyway** (or **Open Anyway**) next to
-   `junimo-vst3`, then click **!** in the Global tab. If macOS asks once more, let it open.
+3. Only on a Mac: the first time, macOS stops `junimo-vst3`, the program that runs the instrument, because Apple hasn't
+   notarized it. Close the message, open System Settings > Privacy & Security, click **Allow Anyway** (or **Open Anyway**)
+   next to `junimo-vst3`, then click **!** in the Global tab. If macOS asks once more, let it open.
 4. No sound? Many instruments start without a patch: click **…** to open the instrument's window and pick one. Closing the
    window keeps it.
 
 <img src="JunimoOrchestra/docs/screenshots/en-vst3.png" alt="The Global tab, with Keyscape picked on the last line" width="470">
 
 A block's volume and its distance become how hard it strikes the notes. If the instrument crashes or can't be loaded, the
-blocks go back to the SoundFont. In multiplayer, the others hear their own sounds. Tried so far: Keyscape and sfizz in the
-game, and Pianoteq 9 and Surge outside it.
+blocks go back to the SoundFont. In multiplayer, the others hear their own sounds.
+
+Tried so far: on a Mac, Keyscape and sfizz in the game, and Pianoteq 9 and Surge outside it. On Windows, only automatic
+tests have been run, with Surge and sfizz: nobody has tried it in the game there yet.
 
 ## Settings
 
@@ -144,7 +147,7 @@ In the Global tab, in [Generic Mod Config Menu](https://www.nexusmods.com/starde
 | `SpeedSlower` / `SpeedFaster` / `SpeedReset` | `[` / `]` / `\` | Walking speed keys |
 | `SoundFont` | `""` | Empty for the built-in one; `<pack's UniqueID>/<file>` or a full path |
 | `FastAudio` | true | macOS: blocks sound sooner after your step. Turn it off if the sound crackles |
-| `KeyboardPlugin` / `DrumPlugin` | `""` | macOS: the VST3 instrument for the piano / drum kit blocks (full path); empty for the SoundFont |
+| `KeyboardPlugin` / `DrumPlugin` | `""` | macOS and Windows: the VST3 instrument for the piano / drum kit blocks (full path); empty for the SoundFont |
 
 The save's tempo, reach, reverb space and key are stored in the save.
 
@@ -164,7 +167,7 @@ The save's tempo, reach, reverb space and key are stored in the save.
 ## Compatibility
 
 - Stardew Valley 1.6 with SMAPI 4.0+, mouse and keyboard, English and Chinese. Tested on macOS. On Windows and Linux the
-  sound goes through the game's own audio output and should work the same; VST3 instruments are for macOS only.
+  sound goes through the game's own audio output and should work the same; VST3 instruments are for macOS and Windows.
 - Multiplayer hasn't been tested much yet. A block keeps its setup on itself, so everyone with the mod hears the same
   tune; the save's tempo, reach, space and key are the host's for now.
 

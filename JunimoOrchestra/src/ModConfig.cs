@@ -30,7 +30,7 @@ namespace JunimoOrchestra
         public string SoundFont { get; set; } = "";
 
         /// <summary>A VST3 instrument (its full path) the keyboard blocks play instead of the SoundFont, or empty
-        /// (<see cref="Audio.PluginInstrument"/>; macOS).</summary>
+        /// (<see cref="Audio.PluginInstrument"/>; macOS and Windows).</summary>
         public string KeyboardPlugin { get; set; } = "";
 
         /// <summary>The same for the drum kits: a VST3 drum instrument with its drums on the General MIDI keys, or empty.</summary>

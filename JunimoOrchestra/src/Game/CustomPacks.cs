@@ -82,11 +82,11 @@ namespace JunimoOrchestra.Game
                 : null;
         }
 
-        /// <summary>The VST3 host, which Mac players download as a pack of its own, [JO] VST3 (vst3-pack/); null if it isn't
+        /// <summary>The VST3 host, which players download as a pack of its own, [JO] VST3 (vst3-pack/); null if it isn't
         /// there. It's a program, so no other pack's will do.</summary>
         public string? VstHost
             => this.packs.FirstOrDefault(p => p.Manifest.UniqueID == VstHostPack) is IContentPack pack
-                && Path.Combine(pack.DirectoryPath, "junimo-vst3") is string file && File.Exists(file) ? file : null;
+                && Path.Combine(pack.DirectoryPath, Junimo.Engine.Performance.VstHost.FileName) is string file && File.Exists(file) ? file : null;
 
         /// <summary>The SoundFont files in a folder, by name (SF3 too, so picking one says why it can't play); none if
         /// there's no folder.</summary>

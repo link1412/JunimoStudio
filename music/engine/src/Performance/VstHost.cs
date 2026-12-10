@@ -26,6 +26,12 @@ namespace Junimo.Engine.Performance
     {
         private const uint ProtocolVersion = 1;
 
+        /// <summary>The program's file name on this system.</summary>
+        public static string FileName => OperatingSystem.IsWindows() ? "junimo-vst3.exe" : "junimo-vst3";
+
+        /// <summary>Whether there's a junimo-vst3 for this system.</summary>
+        public static bool Supported => OperatingSystem.IsMacOS() || OperatingSystem.IsWindows();
+
         private readonly Process process;
         private readonly BlockingCollection<byte[]> outgoing = new();
         private readonly ManualResetEventSlim audioReady = new(false);
@@ -54,28 +60,41 @@ namespace Junimo.Engine.Performance
             this.log = log;
             if (!File.Exists(path))
                 throw new FileNotFoundException("there's no junimo-vst3", path);
-            chmod(path, 0x1ED);     // rwxr-xr-x: unzipping it may have lost that
-            // arch starts it as what the Mac is. The game runs under Rosetta, and started from there the helper would too,
-            // where an instrument has its Intel code only, and runs slower
-            var start = new ProcessStartInfo("/usr/bin/arch")
+            var start = new ProcessStartInfo(path)
             {
                 RedirectStandardInput = true,
                 RedirectStandardOutput = true,
                 RedirectStandardError = errorLog != null,
+                StandardErrorEncoding = errorLog != null ? Encoding.UTF8 : null,    // Windows would take it for its own code page
                 UseShellExecute = false,
             };
-            if (AppleSilicon)
-                start.ArgumentList.Add("-arm64");
+            if (OperatingSystem.IsMacOS())
+            {
+                chmod(path, 0x1ED);     // rwxr-xr-x: unzipping it may have lost that
+                // arch starts it as what the Mac is. The game runs under Rosetta, and started from there the helper would too,
+                // where an instrument has its Intel code only, and runs slower
+                start.FileName = "/usr/bin/arch";
+                if (AppleSilicon)
+                    start.ArgumentList.Add("-arm64");
+                start.ArgumentList.Add("-x86_64");
+                start.ArgumentList.Add(path);
+            }
             foreach (string argument in new[]
                      {
-                         "-x86_64", path, "--rate", rate.ToString(CultureInfo.InvariantCulture), "--offline", offline ? "1" : "0",
+                         "--rate", rate.ToString(CultureInfo.InvariantCulture), "--offline", offline ? "1" : "0",
                          "--pace", pace.ToString(CultureInfo.InvariantCulture)
                      })
                 start.ArgumentList.Add(argument);
-            if (errorLog != null && File.Exists(errorLog))
-                File.Move(errorLog, errorLog + ".old", overwrite: true);    // the last helper may still be writing it
-            StreamWriter? errors = errorLog == null ? null : new StreamWriter(File.Create(errorLog)) { AutoFlush = true };
-            process = Process.Start(start) ?? throw new InvalidOperationException($"can't start {path}");
+            TextWriter? errors = errorLog == null ? null : OpenLog(errorLog);
+            try
+            {
+                process = Process.Start(start) ?? throw new InvalidOperationException($"can't start {path}");
+            }
+            catch
+            {
+                errors?.Dispose();
+                throw;
+            }
             if (errors != null)
             {
                 process.ErrorDataReceived += (_, e) =>
@@ -98,7 +117,7 @@ namespace Junimo.Engine.Performance
 
         /// <summary>Whether macOS has a file down as downloaded. It doesn't run such a program unless Apple has notarized it
         /// or the player has allowed it (System Settings > Privacy &amp; Security).</summary>
-        public static bool Quarantined(string path) => getxattr(path, "com.apple.quarantine", IntPtr.Zero, 0, 0, 0) >= 0;
+        public static bool Quarantined(string path) => OperatingSystem.IsMacOS() && getxattr(path, "com.apple.quarantine", IntPtr.Zero, 0, 0, 0) >= 0;
 
         public void Load(int unit, string plugin, string preset)
         {
@@ -172,6 +191,9 @@ namespace Junimo.Engine.Performance
 
         public void ShowWindow(int unit, bool open)
         {
+            // Windows lets a program's window come to the front only if the one the player is using says so
+            if (open && OperatingSystem.IsWindows() && !process.HasExited)
+                AllowSetForegroundWindow(process.Id);
             var body = new byte[3];
             BinaryPrimitives.WriteUInt16LittleEndian(body, (ushort)unit);
             body[2] = open ? (byte)1 : (byte)0;
@@ -198,8 +220,9 @@ namespace Junimo.Engine.Performance
                 if (!process.WaitForExit(6000))
                     process.Kill();
             }
-            catch (InvalidOperationException)
+            catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception)
             {
+                // it ended just then
             }
             dead = true;
         }
@@ -316,6 +339,23 @@ namespace Junimo.Engine.Performance
             }
         }
 
+        /// <summary>The last helper may still be writing the log that's there: it goes on in the .old one.</summary>
+        private TextWriter OpenLog(string path)
+        {
+            try
+            {
+                if (File.Exists(path))
+                    File.Move(path, path + ".old", overwrite: true);
+                // (Windows moves an open file only if whoever opened it allows that)
+                return new StreamWriter(new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete)) { AutoFlush = true };
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                log($"junimo-vst3 goes without its log: {ex.Message}");
+                return TextWriter.Null;
+            }
+        }
+
         private static bool Fill(Stream from, byte[] buffer)
         {
             for (int got = 0; got < buffer.Length;)
@@ -348,5 +388,8 @@ namespace Junimo.Engine.Performance
 
         [DllImport(SystemLibrary)]
         private static extern int sysctlbyname(string name, out int value, ref nuint size, IntPtr newValue, nuint newSize);
+
+        [DllImport("user32.dll")]
+        private static extern bool AllowSetForegroundWindow(int processId);
     }
 }

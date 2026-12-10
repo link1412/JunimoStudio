@@ -2,20 +2,18 @@
 // component/controller connection, preset files) is the SDK's.
 #include "unit.h"
 
-#import <AppKit/AppKit.h>
-
 #include <algorithm>
-#include <atomic>
+#include <chrono>
 #include <cmath>
 #include <cstring>
 #include <deque>
+#include <filesystem>
+#include <fstream>
 #include <iostream>
+#include <iterator>
 #include <map>
 #include <mutex>
 #include <vector>
-#include <dispatch/dispatch.h>
-#include <CoreFoundation/CoreFoundation.h>
-#include <unistd.h>
 
 #include "pluginterfaces/base/funknownimpl.h"
 #include "pluginterfaces/gui/iplugview.h"
@@ -33,24 +31,19 @@
 #include "public.sdk/source/vst/hosting/plugprovider.h"
 #include "public.sdk/source/vst/hosting/processdata.h"
 #include "public.sdk/source/vst/vstpresetfile.h"
+#include "system.h"
 
 using namespace Steinberg;
 using namespace Steinberg::Vst;
-
-@interface JunimoWindowDelegate : NSObject <NSWindowDelegate>
-@property(nonatomic, copy) void (^closing)(void);
-@end
-@implementation JunimoWindowDelegate
-- (void)windowWillClose:(NSNotification*)notification {
-    if (self.closing) self.closing();
-}
-@end
 
 namespace junimo {
 namespace {
 
 constexpr int MaxEvents = 2048;
 constexpr int Controllers = 130;   // 0-127, 128 channel pressure, 129 pitch bend
+
+using Clock = std::chrono::steady_clock;
+double since(Clock::time_point then) { return std::chrono::duration<double>(Clock::now() - then).count(); }
 
 struct Message {
     int64_t sample;
@@ -69,13 +62,10 @@ public:
 
 class Frame : public U::Implements<U::Directly<IPlugFrame>> {
 public:
-    __weak NSWindow* window;
+    os::Window* window = nullptr;           // null once it's gone: the plug-in may keep this
     tresult PLUGIN_API resizeView(IPlugView* view, ViewRect* size) override {
-        NSWindow* w = window;
-        if (!w || !size) return kResultFalse;
-        NSRect frame = [w frameRectForContentRect:NSMakeRect(0, 0, size->getWidth(), size->getHeight())];
-        frame.origin = NSMakePoint(w.frame.origin.x, NSMaxY(w.frame) - frame.size.height);   // the top stays put
-        [w setFrame:frame display:YES];
+        if (!window || !size) return kResultFalse;
+        window->resize(size->getWidth(), size->getHeight());
         view->onSize(size);
         return kResultOk;
     }
@@ -101,8 +91,7 @@ struct Unit::Impl {
 
     IPtr<IPlugView> view;
     IPtr<Frame> frame;
-    NSWindow* window = nil;
-    JunimoWindowDelegate* delegate = nil;
+    std::unique_ptr<os::Window> window;
     std::function<void()> closed;
 
     void dropEditor() {                     // main thread
@@ -110,14 +99,14 @@ struct Unit::Impl {
         view->setFrame(nullptr);
         view->removed();
         view = nullptr;
-        frame = nullptr;
-        NSWindow* w = window;
-        window = nil;
-        w.delegate = nil;
-        delegate = nil;
-        [w orderOut:nil];
-        [NSApp setActivationPolicy:NSApplicationActivationPolicyProhibited];
+        dropWindow();
         if (auto done = std::move(closed)) { closed = nullptr; done(); }
+    }
+
+    void dropWindow() {
+        frame->window = nullptr;
+        frame = nullptr;
+        window = nullptr;
     }
 
     std::mutex lock;                        // process() against reconfiguration
@@ -288,16 +277,15 @@ struct Unit::Impl {
         }
     }
 
-    // Runs silent time at real speed, with the run loop turning so the instrument's own loading can proceed;
+    // Runs silent time at real speed, with the main loop turning so the instrument's own loading can proceed;
     // returns the loudest sample. (Main thread, before the unit is handed to the render thread.)
     float idle(double seconds) {
         float block[Slice * 2], peak = 0;
-        CFAbsoluteTime began = CFAbsoluteTimeGetCurrent();
+        auto began = Clock::now();
         for (int64_t done = 0; done < int64_t(seconds * config.rate); done += Slice) {
             run(0, block);
             for (float v : block) peak = std::max(peak, std::fabs(v));
-            double ahead = done / config.rate - (CFAbsoluteTimeGetCurrent() - began);
-            CFRunLoopRunInMode(kCFRunLoopDefaultMode, ahead > 0 ? ahead : 0, false);
+            os::turn(std::max(0.0, done / config.rate - since(began)));
         }
         return peak;
     }
@@ -305,7 +293,7 @@ struct Unit::Impl {
     // Loaded isn't audible: samples may still be coming from the disk, or no patch is chosen. Try quiet notes
     // across the keyboard until something sounds, then let it die away.
     bool probe(double patience) {
-        for (CFAbsoluteTime began = CFAbsoluteTimeGetCurrent(); CFAbsoluteTimeGetCurrent() - began < patience;) {
+        for (auto began = Clock::now(); since(began) < patience;) {
             for (int key : {36, 48, 60, 72}) queue.push_back({0, 0x90, uint8_t(key), 40});
             float peak = idle(0.3);
             for (int key : {36, 48, 60, 72}) queue.push_back({0, 0x80, uint8_t(key), 64});
@@ -375,7 +363,7 @@ tresult PLUGIN_API Handler::performEdit(ParamID id, ParamValue value) {
 
 tresult PLUGIN_API Handler::restartComponent(int32 flags) {
     addRef();                       // keeps the handler until the main thread has looked
-    dispatch_async(dispatch_get_main_queue(), ^{
+    os::later([this, flags] {
         if (owner) owner->restart(flags);
         release();
     });
@@ -418,7 +406,9 @@ std::unique_ptr<Unit> Unit::load(const std::string& path, const std::string& pre
 
     u.module = modules()[path];
     if (!u.module) {
-        u.module = VST3::Hosting::Module::create(path, error);
+        std::string file = path;
+        if (!os::open(file, error)) return nullptr;
+        u.module = VST3::Hosting::Module::create(file, error);
         if (!u.module) return nullptr;
         modules()[path] = u.module;
     }
@@ -451,9 +441,11 @@ std::unique_ptr<Unit> Unit::load(const std::string& path, const std::string& pre
         u.controller->setComponentState(&state);
     }
     if (!preset.empty()) {
-        IPtr<IBStream> stream = owned(FileStream::open(preset.c_str(), "rb"));
-        if (!stream) { error = "can't read " + preset; return nullptr; }
-        if (!PresetFile::loadPreset(stream, FUID::fromTUID(u.classId.data()), u.component, u.controller)) {
+        std::ifstream file(std::filesystem::u8path(preset), std::ios::binary);      // the SDK's opens only plain paths on Windows
+        if (!file) { error = "can't read " + preset; return nullptr; }
+        std::vector<char> bytes {std::istreambuf_iterator<char>(file), {}};
+        MemoryStream stream(bytes.data(), TSize(bytes.size()));
+        if (!PresetFile::loadPreset(&stream, FUID::fromTUID(u.classId.data()), u.component, u.controller)) {
             error = preset + " is not a preset of " + u.name;
             return nullptr;
         }
@@ -469,63 +461,46 @@ std::unique_ptr<Unit> Unit::load(const std::string& path, const std::string& pre
 }
 
 bool Unit::save(const std::string& preset, std::string& error) {
-    std::string partial = preset + ".new";
-    {
-        IPtr<IBStream> stream = owned(FileStream::open(partial.c_str(), "wb"));
-        if (!stream) { error = "can't write " + partial; return false; }
-        if (!PresetFile::savePreset(stream, FUID::fromTUID(impl->classId.data()), impl->component, impl->controller)) {
-            error = "the plug-in's state couldn't be saved";
-            return false;
-        }
+    MemoryStream stream;
+    if (!PresetFile::savePreset(&stream, FUID::fromTUID(impl->classId.data()), impl->component, impl->controller)) {
+        error = "the plug-in's state couldn't be saved";
+        return false;
     }
-    if (std::rename(partial.c_str(), preset.c_str()) != 0) { error = "can't replace " + preset; return false; }
+    std::string partial = preset + ".new";
+    std::ofstream file(std::filesystem::u8path(partial), std::ios::binary);
+    file.write(stream.getData(), std::streamsize(stream.getSize()));
+    file.close();
+    if (!file) { error = "can't write " + partial; return false; }
+    std::error_code failed;
+    std::filesystem::rename(std::filesystem::u8path(partial), std::filesystem::u8path(preset), failed);
+    if (failed) { error = "can't replace " + preset; return false; }
     return true;
 }
 
 bool Unit::openEditor(std::function<void()> closed, std::string& error) {
     Impl& u = *impl;
-    if (u.view) {
-        [u.window makeKeyAndOrderFront:nil];
-        [NSApp activateIgnoringOtherApps:YES];
-        return true;
-    }
+    if (u.view) { u.window->show(); return true; }
     IPtr<IPlugView> view = owned(u.controller->createView(ViewType::kEditor));
-    if (!view || view->isPlatformTypeSupported(kPlatformTypeNSView) != kResultTrue) {
+    if (!view || view->isPlatformTypeSupported(os::Window::Kind) != kResultTrue) {
         error = "the plug-in has no window";
         return false;
     }
     ViewRect size {0, 0, 800, 600};
     view->getSize(&size);
-    NSWindow* window = [[NSWindow alloc]
-        initWithContentRect:NSMakeRect(0, 0, size.getWidth(), size.getHeight())
-                  styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable
-                    backing:NSBackingStoreBuffered
-                      defer:NO];
-    window.releasedWhenClosed = NO;
-    window.title = [NSString stringWithUTF8String:u.name.c_str()];
-    window.level = NSFloatingWindowLevel;       // over the game, fullscreen too
-    window.collectionBehavior = NSWindowCollectionBehaviorCanJoinAllSpaces | NSWindowCollectionBehaviorFullScreenAuxiliary;
+    Impl* self = impl.get();
+    u.window = os::Window::create(u.name, size.getWidth(), size.getHeight(), [self] { self->dropEditor(); });
     u.frame = owned(new Frame());
-    u.frame->window = window;
+    u.frame->window = u.window.get();
     view->setFrame(u.frame);
-    [NSApp setActivationPolicy:NSApplicationActivationPolicyAccessory];
-    if (view->attached((__bridge void*)window.contentView, kPlatformTypeNSView) != kResultOk) {
+    if (view->attached(u.window->view(), os::Window::Kind) != kResultOk) {
         view->setFrame(nullptr);
-        u.frame = nullptr;
-        [NSApp setActivationPolicy:NSApplicationActivationPolicyProhibited];
+        u.dropWindow();
         error = "the plug-in's window couldn't be opened";
         return false;
     }
     u.view = view;
-    u.window = window;
     u.closed = std::move(closed);
-    u.delegate = [[JunimoWindowDelegate alloc] init];
-    Impl* self = impl.get();
-    u.delegate.closing = ^{ self->dropEditor(); };
-    window.delegate = u.delegate;
-    [window center];
-    [window makeKeyAndOrderFront:nil];
-    [NSApp activateIgnoringOtherApps:YES];
+    u.window->show();
     return true;
 }
 

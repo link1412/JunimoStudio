@@ -226,7 +226,7 @@ namespace JunimoOrchestra.UI
             bool drums = this.settings.IsDrumKit;
             Audio.PluginInstrument plugin = drums ? this.mod.DrumPlugin : this.mod.Plugin;
             string chosen = drums ? config.DrumPlugin : config.KeyboardPlugin;
-            List<string> choices = this.pluginChoices ??= new List<string> { "" }.Concat(Audio.PluginInstrument.Installed()).ToList();
+            List<string> choices = this.pluginChoices ??= new List<string> { "" }.Concat(Junimo.Engine.Performance.VstPlugins.Installed()).ToList();
             void Pick(int step)
             {
                 int at = Math.Max(0, choices.IndexOf(chosen));
@@ -272,7 +272,7 @@ namespace JunimoOrchestra.UI
                     : state == Audio.PluginState.Silent ? "ui.global.plugin.silent"
                     : plugin.Blocked ? "ui.global.plugin.blocked"
                     : state == Audio.PluginState.Failed ? "ui.global.plugin.failed"
-                    : state == Audio.PluginState.Loading ? "ui.global.plugin.loading"
+                    : state == Audio.PluginState.Loading && OperatingSystem.IsMacOS() ? "ui.global.plugin.loading"   // it may ask for a permission
                     : drums ? "ui.global.plugin.tip-drums" : "ui.global.plugin.tip");
                 int w = Math.Min(PixCanvas.Measure(tip) / Z + 10, 144);
                 int tx = Math.Clamp(x + 33 - w / 2, OX + 3, OX + 147 - w);

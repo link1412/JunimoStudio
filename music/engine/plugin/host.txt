@@ -1,0 +1,10 @@
+main.cpp
+unit.cpp
+sdk/public.sdk/source/vst/hosting/connectionproxy.cpp
+sdk/public.sdk/source/vst/hosting/eventlist.cpp
+sdk/public.sdk/source/vst/hosting/hostclasses.cpp
+sdk/public.sdk/source/vst/hosting/module.cpp
+sdk/public.sdk/source/vst/hosting/parameterchanges.cpp
+sdk/public.sdk/source/vst/hosting/pluginterfacesupport.cpp
+sdk/public.sdk/source/vst/hosting/plugprovider.cpp
+sdk/public.sdk/source/vst/hosting/processdata.cpp

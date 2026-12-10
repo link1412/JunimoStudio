@@ -1,0 +1,17 @@
+// what the Task Manager calls it
+#include <winver.h>
+1 VERSIONINFO
+FILEOS VOS_NT_WINDOWS32
+FILETYPE VFT_APP
+{
+    BLOCK "StringFileInfo"
+    {
+        BLOCK "040904B0"
+        {
+            VALUE "ProductName", "Junimo Orchestra"
+            VALUE "FileDescription", "Junimo Orchestra's VST3 instruments"
+            VALUE "OriginalFilename", "junimo-vst3.exe"
+        }
+    }
+    BLOCK "VarFileInfo" { VALUE "Translation", 0x0409, 0x04B0 }
+}

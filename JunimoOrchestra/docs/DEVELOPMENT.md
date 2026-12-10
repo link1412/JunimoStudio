@@ -89,18 +89,22 @@ python3 mockup11.py    # 各版本的界面示意图（mockup*.py），不用开
 | `plugin [文件.vst3\|off\|window\|close]` | 键盘类方块的 VST3 乐器：选、关、开关它的窗口；报告状态、延迟、没赶上几块、重启几次 |
 | `exit` | 退出游戏 |
 
-## VST3 宿主（macOS）
+## VST3 宿主（macOS、Windows）
 
 钢琴类和鼓组方块的插件乐器由单独的程序 `junimo-vst3` 跑，源码在 `../music/engine/plugin`，改之前先读那里的 `DESIGN.md`。
-要 Xcode 的命令行工具：
+Mac 上要 Xcode 的命令行工具：
 
 ```sh
 cd ../music/engine/plugin
 ./fetch_sdk.sh && make -j4     # 下载 Steinberg 的 SDK，编出 ../../out/junimo-vst3
 ```
 
-编过以后，编模组时会把它带进模组文件夹的 `bin/`，开发时用的就是这一份。玩家的主包里没有它：Mac 玩家另外下载
-`JunimoOrchestra-VST3-macOS`，解压出来的 `[JO] VST3` 是 `vst3-pack/` 加上这个程序，也是这个模组的内容包。
+Windows 上要 Visual Studio（或它的 Build Tools）的 C++ 工具：在 Git 自带的 bash 里跑一次 `./fetch_sdk.sh`，再在命令提示符里跑
+`build`，编出 `..\..\out\junimo-vst3.exe`。
+
+编过以后，编模组时会把它带进模组文件夹的 `bin/`，开发时用的就是这一份。玩家的主包里没有它：要另外下载
+`JunimoOrchestra-VST3-macOS` 或 `JunimoOrchestra-VST3-Windows`，解压出来的 `[JO] VST3` 是 `vst3-pack/` 加上这个程序，也是这个
+模组的内容包。
 
 ## 示例存档
 

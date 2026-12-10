@@ -61,7 +61,7 @@ namespace JunimoOrchestra
             this.ApplyOutput();
             this.ApplySoundFont();
             // a development build has the VST3 host in its own folder, if it has been built
-            string vstHost = Path.Combine(helper.DirectoryPath, "bin", "junimo-vst3");
+            string vstHost = Path.Combine(helper.DirectoryPath, "bin", Junimo.Engine.Performance.VstHost.FileName);
             if (!File.Exists(vstHost))
                 vstHost = this.Packs.VstHost ?? vstHost;
             // 0.35 puts an instrument at its own level beside the boosted SoundFont

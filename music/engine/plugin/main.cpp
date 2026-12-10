@@ -1,23 +1,25 @@
 // junimo-vst3: VST3 instruments for the mod and the film tools, over stdin/stdout. Protocol and design: DESIGN.md.
 //   junimo-vst3 [--rate 44100] [--offline 0|1] [--pace x] [--warm ms]
-// The main thread runs the application loop (loading, presets); a render thread reads commands and renders.
-#import <AppKit/AppKit.h>
+// The main thread runs the system's loop (loading, presets, windows); a render thread reads commands and renders.
+#include <algorithm>
 #include <array>
 #include <chrono>
-#include <csignal>
+#include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <map>
 #include <mutex>
 #include <set>
 #include <thread>
 #include <vector>
-#include <pthread.h>
-#include <unistd.h>
-#if defined(__x86_64__)
+#if defined(__x86_64__) || defined(_M_X64)
 #include <xmmintrin.h>
 #endif
 
+#include "system.h"
 #include "unit.h"
+
+namespace os = junimo::os;
 
 using junimo::Config;
 using junimo::Slice;
@@ -30,7 +32,6 @@ constexpr uint16_t Host = 0xFFFF;
 
 Config config;
 double pace = 0;
-int out = -1;
 std::mutex outLock;
 
 struct Body {
@@ -48,32 +49,12 @@ struct Body {
     }
 };
 
-bool writeAll(int fd, const void* p, size_t n) {
-    for (auto* b = static_cast<const char*>(p); n;) {
-        ssize_t done = write(fd, b, n);
-        if (done <= 0) { if (done < 0 && errno == EINTR) continue; return false; }
-        b += done;
-        n -= size_t(done);
-    }
-    return true;
-}
-
-bool readAll(int fd, void* p, size_t n) {
-    for (auto* b = static_cast<char*>(p); n;) {
-        ssize_t done = read(fd, b, n);
-        if (done <= 0) { if (done < 0 && errno == EINTR) continue; return false; }
-        b += done;
-        n -= size_t(done);
-    }
-    return true;
-}
-
 void send(char type, const Body& body) {
     std::lock_guard<std::mutex> guard(outLock);
     uint8_t head[5] = {uint8_t(type)};
     uint32_t length = uint32_t(body.bytes.size());
     std::memcpy(head + 1, &length, 4);
-    if (writeAll(out, head, 5)) writeAll(out, body.bytes.data(), body.bytes.size());
+    if (os::write(head, 5)) os::write(body.bytes.data(), body.bytes.size());
 }
 
 void notice(uint16_t unit, const std::string& text) { send('N', Body().put(unit).str(text)); }
@@ -119,7 +100,7 @@ struct Server {
     bool lateSaid = false;
 
     static void destroy(Unit* unit) {
-        dispatch_async(dispatch_get_main_queue(), ^{ delete unit; });
+        os::later([unit] { delete unit; });
     }
 
     void collect() {
@@ -188,7 +169,7 @@ struct Server {
                 return true;
             }
             loading.insert(id);
-            dispatch_async(dispatch_get_main_queue(), ^{
+            os::later([id, plugin, preset] {
                 std::string error;
                 auto unit = Unit::load(plugin, preset, config, [id](const std::string& text) { notice(id, text); },
                                        [id](uint32_t latency) { send('D', Body().put(id).put(latency)); }, error);
@@ -212,7 +193,7 @@ struct Server {
             auto path = r.str();
             auto found = strips.find(id);
             Unit* unit = found == strips.end() ? nullptr : found->second.unit;
-            dispatch_async(dispatch_get_main_queue(), ^{      // queued before any later destroy
+            os::later([id, unit, path] {                      // queued before any later destroy
                 std::string error = "no such unit";
                 bool ok = unit && unit->save(path, error);
                 send('S', Body().put(id).put(uint8_t(ok)).str(ok ? "" : error));
@@ -222,7 +203,7 @@ struct Server {
             auto open = r.get<uint8_t>();
             auto found = strips.find(id);
             Unit* unit = found == strips.end() ? nullptr : found->second.unit;
-            dispatch_async(dispatch_get_main_queue(), ^{
+            os::later([id, unit, open] {
                 std::string error = "no such unit";
                 if (unit && !open) { unit->closeEditor(); return; }
                 bool ok = unit && unit->openEditor([id] { send('E', Body().put(id).put(uint8_t(0))); }, error);
@@ -238,30 +219,30 @@ struct Server {
     }
 
     void run() {
-        pthread_set_qos_class_self_np(QOS_CLASS_USER_INTERACTIVE, 0);
+        os::raise();
 #if defined(__aarch64__)
         uint64_t fpcr;
         asm volatile("mrs %0, fpcr" : "=r"(fpcr));
         asm volatile("msr fpcr, %0" ::"r"(fpcr | (1ull << 24)));   // flush denormals
-#elif defined(__x86_64__)
+#else
         _mm_setcsr(_mm_getcsr() | 0x8040);                         // the same
 #endif
         std::vector<uint8_t> payload;
         for (;;) {
             uint8_t head[5];
-            if (!readAll(STDIN_FILENO, head, 5)) break;
+            if (!os::read(head, 5)) break;
             uint32_t length;
             std::memcpy(&length, head + 1, 4);
             if (length > 1 << 20) break;
             payload.resize(length);
-            if (!readAll(STDIN_FILENO, payload.data(), length)) break;
+            if (!os::read(payload.data(), length)) break;
             Reader reader {payload.data(), payload.size()};
             if (!handle(char(head[0]), reader)) break;
         }
         // the client is gone or done: tear down, but never linger
-        std::thread([] { sleep(5); _exit(0); }).detach();
+        std::thread([] { std::this_thread::sleep_for(std::chrono::seconds(5)); os::leave(); }).detach();
         for (auto& [id, strip] : strips) destroy(strip.unit);
-        dispatch_async(dispatch_get_main_queue(), ^{ _exit(0); });
+        os::later([] { os::leave(); });
     }
 };
 
@@ -276,19 +257,10 @@ int main(int argc, char** argv) {
         else if (option == "--warm") config.warmMs = atoi(argv[i + 1]);
         else { fprintf(stderr, "junimo-vst3: unknown option %s\n", argv[i]); return 2; }
     }
-    out = dup(STDOUT_FILENO);               // the protocol's own; whatever plug-ins print goes to stderr
-    dup2(STDERR_FILENO, STDOUT_FILENO);
-    signal(SIGPIPE, SIG_IGN);
-    @autoreleasepool {
-        NSApplication* app = [NSApplication sharedApplication];
-        [app setActivationPolicy:NSApplicationActivationPolicyProhibited];
-        id activity = [[NSProcessInfo processInfo]
-            beginActivityWithOptions:NSActivityUserInitiated | NSActivityLatencyCritical
-                              reason:@"audio"];                       // no App Nap
+    if (!os::takePipes()) return 1;
+    os::run([] {
         send('H', Body().put(Version).put(uint32_t(config.rate)));
         std::thread([] { static Server server; server.run(); }).detach();
-        [app run];
-        (void)activity;
-    }
+    });
     return 0;
 }

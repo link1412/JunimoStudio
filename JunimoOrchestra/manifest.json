@@ -1,7 +1,7 @@
 {
   "Name": "Junimo Orchestra",
   "Author": "link1412",
-  "Version": "1.1.0-beta.1",
+  "Version": "1.1.0-beta.2",
   "Description": "17 cute instrument blocks that play every General MIDI instrument. Right-click a block to tune it.",
   "UniqueID": "link1412.JunimoOrchestra",
   "EntryDll": "JunimoOrchestra.dll",

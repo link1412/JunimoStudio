@@ -61,7 +61,7 @@ namespace JunimoOrchestra.Audio
         }
 
         /// <summary>Whether this system can host one at all.</summary>
-        public bool Available => OperatingSystem.IsMacOS() && File.Exists(this.helper);
+        public bool Available => VstHost.Supported && File.Exists(this.helper);
 
         public PluginState State => this.current?.State ?? PluginState.Off;
 
@@ -83,29 +83,6 @@ namespace JunimoOrchestra.Audio
 
         /// <summary>Times it was started again after it crashed or hung.</summary>
         public int Restarts { get; private set; }
-
-        /// <summary>The VST3 plug-ins installed for this user and for everyone.</summary>
-        public static List<string> Installed()
-        {
-            var found = new List<string>();
-            foreach (string root in new[]
-                     {
-                         System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Library/Audio/Plug-Ins/VST3"),
-                         "/Library/Audio/Plug-Ins/VST3"
-                     })
-            {
-                if (!Directory.Exists(root))
-                    continue;
-                foreach (string folder in Directory.EnumerateDirectories(root))
-                {
-                    if (folder.EndsWith(".vst3", StringComparison.OrdinalIgnoreCase))
-                        found.Add(folder);
-                    else    // a vendor's folder
-                        found.AddRange(Directory.EnumerateDirectories(folder, "*.vst3"));
-                }
-            }
-            return found.OrderBy(System.IO.Path.GetFileName, StringComparer.OrdinalIgnoreCase).ToList();
-        }
 
         /****
         ** Game thread
