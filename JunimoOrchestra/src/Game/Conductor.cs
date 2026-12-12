@@ -125,6 +125,10 @@ namespace JunimoOrchestra.Game
 
         public const string MidiFolder = "midi";
 
+        /// <summary>The game's own Flute Block and Drum Block: what the blocks a stand lays look like (they still sound as
+        /// their part's instrument).</summary>
+        private static string LookFor(Family family) => family.IsDrumKit ? "(O)463" : "(O)464";
+
         /// <summary>A tile a sixteenth at 75 BPM: about the game's own running pace, in a whole number of frames.</summary>
         public const double SecondsPerTileAtFull = 0.2;
 
@@ -283,6 +287,7 @@ namespace JunimoOrchestra.Game
                 var obj = ItemRegistry.Create<SObject>(family.QualifiedItemId);
                 var at = new Vector2(planned.Tile.X, planned.Tile.Y);
                 obj.TileLocation = at;
+                block.Look = LookFor(family);
                 block.Write(obj);
                 obj.modData[BlockKey] = settings.Id;
                 obj.modData[FromKey] = string.Create(CultureInfo.InvariantCulture, $"{planned.From.X},{planned.From.Y}");
@@ -299,6 +304,7 @@ namespace JunimoOrchestra.Game
         /// <summary>Take away the blocks the stand laid here (they cost nothing, so none are given back).</summary>
         public int Clear(GameLocation location, SObject machine, ConductorSettings settings)
         {
+            this.mod.Construction.Stop();
             List<Vector2> mine = location.objects.Pairs
                 .Where(p => p.Value.modData.TryGetValue(BlockKey, out string? owner) && owner == settings.Id)
                 .Select(p => p.Key)
@@ -434,8 +440,8 @@ namespace JunimoOrchestra.Game
             static Vector2 Screen(Tile t) => Game1.GlobalToLocal(Game1.viewport, new Vector2(t.X * 64, t.Y * 64));
             foreach (PlannedBlock block in plan.Blocks)
             {
-                Family family = Families.ForProgram(block.Part.Bank, block.Part.Program);
-                b.Draw(this.mod.BlocksTexture, Screen(block.Tile), new Rectangle(family.Index * 16, 0, 16, 16),
+                var look = ItemRegistry.GetDataOrErrorItem(LookFor(Families.ForProgram(block.Part.Bank, block.Part.Program)));
+                b.Draw(look.GetTexture(), Screen(block.Tile), look.GetSourceRect(),
                     Color.White * 0.65f, 0f, Vector2.Zero, 4f, SpriteEffects.None, 1f);
             }
         }

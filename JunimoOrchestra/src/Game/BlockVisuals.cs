@@ -241,7 +241,8 @@ namespace JunimoOrchestra.Game
         }
 
         /// <summary>Replacement for <see cref="SObject.draw(SpriteBatch,int,int,float)"/> for a placed block.</summary>
-        public void Draw(SObject obj, Family family, SpriteBatch b, int x, int y, float alpha)
+        /// <param name="pop">The size of a plain block as it pops up (see <see cref="Construction"/>).</param>
+        public void Draw(SObject obj, Family family, SpriteBatch b, int x, int y, float alpha, float pop = 1f)
         {
             if (!this.OnStage(obj, new Vector2(x, y)))
                 return;
@@ -262,7 +263,7 @@ namespace JunimoOrchestra.Game
             float hop = this.Sample(obj.Location, new Vector2(x, y));
             Vector2 shake = obj.shakeTimer > 0 ? new Vector2(Game1.random.Next(-1, 2), Game1.random.Next(-1, 2)) : Vector2.Zero;
             Vector2 bottom = Game1.GlobalToLocal(Game1.viewport, new Vector2(x * 64 + 32, y * 64 + 64 + hop)) + shake;
-            Vector2 scale = new(4f, 4f);
+            Vector2 scale = new(4f * pop, 4f * pop);
             float layer = (obj.isPassable() ? box.Top : box.Center.Y) / 10000f;
             var effects = obj.Flipped ? SpriteEffects.FlipHorizontally : SpriteEffects.None;
 

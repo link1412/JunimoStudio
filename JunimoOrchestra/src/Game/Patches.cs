@@ -146,7 +146,9 @@ namespace JunimoOrchestra.Game
                 return false;
             try
             {
-                mod.Visuals.Draw(__instance, family, spriteBatch, x, y, alpha);
+                float grow = mod.Construction.Grow(__instance.Location, new Vector2(x, y));
+                if (grow > 0)    // else its Junimo hasn't built it yet
+                    mod.Visuals.Draw(__instance, family, spriteBatch, x, y, alpha, grow);
                 return false;
             }
             catch (Exception ex)

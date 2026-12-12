@@ -103,6 +103,7 @@ Full page:
 - **Blocks** on the panel: **Fine** (the default) aims for one note a block, with a chord standing in a column out from the track (up to 4 tiles) so it hops all at once; notes share a block only where there's no room. **Mid** is about a beat a block and **Big** a bar a block. Build again after changing it.
 - **Speed** belongs to the stand and its track: set it with − + on the panel, or with `[` `]` while on the track, and the whole song follows. **Reset speed** (or `\`) goes back to the track's own speed. Off the track you walk as usual.
 - A laid block answers to its own track tile only (hover it to see which), so stretches of track can lie close without setting off each other's blocks. Three tiles between them gives chords the most room.
+- On **Build**, Junimos in hard hats pop up along the track and put the blocks up in a few seconds. The blocks look like the game's own Flute Block (Drum Block for drum parts) and sound as their part's instrument.
 - What it lays are instrument blocks: right-click to change them. Knock one loose and place it again and it plays like any other, when you step next to it. Building costs no materials; **Clear** takes away only that stand's blocks and gives nothing back.
 - Knock the stand down and its blocks go with it. It remembers its song: set it down again and press **Build**.
 - You do the steering: turning a corner can shift the beat by a tenth of a second or two.

@@ -34,6 +34,7 @@ namespace JunimoOrchestra
         internal SongLibrary Songs = new();
         internal SongPlayer SongPlayer = null!;
         internal Conductor Conductor = null!;
+        internal Construction Construction { get; } = new();
 
         private BlockTriggers triggers = null!;
         private HoverLabel label = null!;
@@ -113,6 +114,11 @@ namespace JunimoOrchestra
                 if (this.Config.ShowLabels && !this.ShowingNotes)    // the tags say it already
                     this.label.Draw(e.SpriteBatch);
                 this.Speed.Draw(e.SpriteBatch);
+            };
+            helper.Events.Display.RenderedStep += (_, e) =>
+            {
+                if (e.Step == StardewValley.Mods.RenderSteps.World_Sorted && Context.IsWorldReady)
+                    this.Construction.Draw(e.SpriteBatch);
             };
             helper.Events.Input.ButtonsChanged += (_, _) => this.Speed.OnButtonsChanged();
             helper.Events.Content.AssetsInvalidated += (_, e) =>
@@ -198,6 +204,7 @@ namespace JunimoOrchestra
             this.debug?.Fired(tile);
             double? pace = this.Conductor.PaceOf(obj);
             var starts = this.Player.PlayBlock(location, tile, settings, pace);
+            this.Construction.Reveal(location, tile);
             if (location == Game1.currentLocation)
                 this.Visuals.Played(location, tile, obj, family.Accent);
             if (starts != null && location == Game1.currentLocation)
@@ -239,6 +246,7 @@ namespace JunimoOrchestra
             if (location != Game1.currentLocation || Patches.BlockFamily(obj) is not Family family)
                 return;
             this.Visuals.Played(location, tile, obj, family.Accent);
+            this.Construction.Reveal(location, tile);
             // its notes, in seconds after now: the song's output plays the sample of the frame on screen
             var clock = new ExactClock(song.Blocks.Ppq, block.Tempo);
             double Seconds(long dt) => (block.Lead + clock.Numerator(dt) / (double)clock.Denominator) / ExactClock.Rate;
@@ -372,6 +380,7 @@ namespace JunimoOrchestra
                 this.triggers.Update();
                 if (this.relays.Count > 0)
                     this.RunRelays();
+                this.Construction.Update();
                 if (e.IsMultipleOf(60))
                 {
                     this.Visuals.Prune();
@@ -393,6 +402,7 @@ namespace JunimoOrchestra
 
         private void OnSaving(object? sender, SavingEventArgs e)
         {
+            this.Construction.Stop();
             if (Context.IsMainPlayer)
                 this.Helper.Data.WriteSaveData(WorldSettings.SaveKey, this.World);
         }
@@ -405,6 +415,7 @@ namespace JunimoOrchestra
             this.Speed.Reset();
             this.relays.Clear();
             this.Visuals.Clear();
+            this.Construction.Stop();
             this.World = new WorldSettings();
             this.Conductor.HidePreview();
             this.Conductor.Invalidate();

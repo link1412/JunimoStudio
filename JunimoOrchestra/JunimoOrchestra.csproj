@@ -3,7 +3,7 @@
   <PropertyGroup>
     <AssemblyName>JunimoOrchestra</AssemblyName>
     <RootNamespace>JunimoOrchestra</RootNamespace>
-    <Version>1.0.2</Version>
+    <Version>1.0.3</Version>
     <TargetFramework>net6.0</TargetFramework>
     <LangVersion>12</LangVersion> <!-- C# 13+/14 span overload rules break MeltySynth (in the engine) -->
     <Nullable>enable</Nullable>

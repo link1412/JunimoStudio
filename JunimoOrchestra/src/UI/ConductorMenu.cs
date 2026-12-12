@@ -173,7 +173,12 @@ namespace JunimoOrchestra.UI
             int count = this.mod.Conductor.Build(this.location, this.machine, this.settings);
             this.exitThisMenu();
             Game1.playSound("junimoMeep1");
-            Game1.addHUDMessage(new HUDMessage(this.T("conductor.built", new { count }), HUDMessage.newQuest_type));
+            string built = this.T("conductor.built", new { count });
+            this.mod.Construction.Start(this.location, this.settings, () =>
+            {
+                Game1.playSound("junimoMeep1");
+                Game1.addHUDMessage(new HUDMessage(built, HUDMessage.newQuest_type));
+            });
         }
 
         private void Clear()
