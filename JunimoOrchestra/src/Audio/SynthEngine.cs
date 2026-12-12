@@ -339,14 +339,16 @@ namespace JunimoOrchestra.Audio
         /// <param name="gameTick">The game tick the phrase was triggered on. Phrases triggered on game ticks are placed
         /// exactly <see cref="FramesPerTick"/> apart per tick, so rhythm comes from the game clock (what you see)
         /// instead of from when the render thread happened to run. Null plays as soon as possible (menu previews).</param>
-        public void PlayPhrase(long group, ChannelParams parameters, IReadOnlyList<ScheduledNote> notes, long? gameTick = null)
+        /// <param name="paced">Its speed follows the player's: <see cref="Stretch"/> re-times what's still to come.</param>
+        public void PlayPhrase(long group, ChannelParams parameters, IReadOnlyList<ScheduledNote> notes, long? gameTick = null,
+            bool paced = false)
         {
             if (!this.IsReady)
                 return;
             PluginInstrument.Session? voice = null;
             foreach (PluginInstrument plugin in this.Plugins)
                 voice ??= plugin.VoiceFor(parameters);
-            var phrase = new Phrase(group, parameters, notes, gameTick, voice);
+            var phrase = new Phrase(group, parameters, notes, gameTick, voice, paced);
             if (this.gathering && gameTick != null)
                 this.gathered.Add(phrase);
             else
@@ -366,8 +368,8 @@ namespace JunimoOrchestra.Audio
                 long token = ++this.noteToken;
                 long on = start + Math.Max(0, note.StartFrame);
                 long off = on + Math.Max(SynthBlock, note.LengthFrames);
-                this.Enqueue(new Event(EventType.NoteOn, phrase.Group, gen, token, note.Key, note.Velocity, phrase.Parameters, phrase.Voice), on);
-                this.Enqueue(new Event(EventType.NoteOff, phrase.Group, gen, token, note.Key, 0, phrase.Parameters, phrase.Voice), off);
+                this.Enqueue(new Event(EventType.NoteOn, phrase.Group, gen, token, note.Key, note.Velocity, phrase.Parameters, phrase.Voice, phrase.Paced), on);
+                this.Enqueue(new Event(EventType.NoteOff, phrase.Group, gen, token, note.Key, 0, phrase.Parameters, phrase.Voice, phrase.Paced), off);
             }
         }
 
@@ -391,6 +393,23 @@ namespace JunimoOrchestra.Audio
                 foreach (PluginInstrument plugin in this.Plugins)
                     most = Math.Max(most, plugin.Latency);
                 return most;
+            }
+        }
+
+        /// <summary>Change the speed of the paced phrases already playing, as a video does: from this game tick on, what's
+        /// left of each takes `factor` times as long (the notes still to start, and the ends of those sounding).</summary>
+        public void Stretch(double factor, long gameTick)
+        {
+            if (!this.IsReady)
+                return;
+            lock (this.gate)
+            {
+                // where a block set off on this tick would start, so old and new ones stay in step
+                long from = this.StartFrameLocked(gameTick);
+                var pending = this.queue.UnorderedItems.ToArray();
+                this.queue.Clear();
+                foreach ((Event ev, (long at, long order)) in pending)
+                    this.queue.Enqueue(ev, (ev.Paced && at > from ? from + (long)Math.Round((at - from) * factor) : at, order));
             }
         }
 
@@ -897,10 +916,10 @@ namespace JunimoOrchestra.Audio
 
         /// <param name="Voice">The player's instrument, when the note is for it.</param>
         private readonly record struct Event(EventType Type, long Group, int Generation, long Token, int Key, int Velocity,
-            ChannelParams Params, PluginInstrument.Session? Voice);
+            ChannelParams Params, PluginInstrument.Session? Voice, bool Paced = false);
 
         private readonly record struct Phrase(long Group, ChannelParams Parameters, IReadOnlyList<ScheduledNote> Notes, long? GameTick,
-            PluginInstrument.Session? Voice);
+            PluginInstrument.Session? Voice, bool Paced);
 
         private readonly record struct ActiveNote(long Group, long Token, int Channel, int Key);
 

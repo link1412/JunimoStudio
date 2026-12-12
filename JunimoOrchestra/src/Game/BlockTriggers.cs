@@ -11,6 +11,7 @@ namespace JunimoOrchestra.Game
     /// <summary>
     /// Plays a block when someone steps next to it (orthogonally), or within its reach straight across (its row or
     /// column, <see cref="BlockSettings.Reach"/>; other blocks in between don't block it, so rows can lie side by side).
+    /// A block laid by a conductor stand (<see cref="Conductor.FromKey"/>) plays only from its own track tile.
     /// Edge-triggered: standing still next to a block doesn't repeat it, stepping away and back does. A song block plays
     /// when a player passes it: when she comes within its song's reach of it straight across (in its column or its row),
     /// so a song can lie on the ground like a piano roll, rows of blocks to both sides, and she runs down the middle.
@@ -115,7 +116,10 @@ namespace JunimoOrchestra.Game
                     if (!loc.objects.TryGetValue(tile, out SObject? obj) || obj.bigCraftable.Value || SongLibrary.IsSongBlock(obj))
                         continue;
                     Family? family = Families.FromItemId(obj.ItemId);
-                    if (family == null || (k > 1 && BlockSettings.ReachOf(obj, this.worldReach()) < k))
+                    if (family == null)
+                        continue;
+                    // a block a conductor stand laid answers to its own track tile, others to their reach
+                    if (Conductor.SetOffFrom(obj, out Point from) ? from != p : k > 1 && BlockSettings.ReachOf(obj, this.worldReach()) < k)
                         continue;
                     (now ??= new List<Vector2>(2)).Add(tile);
                     if (!seedOnly && (before == null || !before.Contains(tile)))

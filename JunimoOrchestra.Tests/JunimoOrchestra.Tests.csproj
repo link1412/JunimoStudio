@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- the track code that needs no game (MIDI, route, planner), tested on its own: dotnet test JunimoOrchestra.Tests -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>12</LangVersion>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.10.0" />
+    <PackageReference Include="xunit" Version="2.8.1" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.1" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="../JunimoOrchestra/src/Track/*.cs" LinkBase="Track" />
+    <None Include="../JunimoOrchestra/assets/midi/*.mid" LinkBase="midi" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

@@ -14,6 +14,9 @@ SoundFonts: soundfonts/
 - Big SoundFonts take as much memory as their file size.
 - Each player picks their own: in multiplayer, everyone hears the SoundFont they picked.
 
+Songs: midi/
+- Put .mid files in midi/ and they're in the Conductor Stand's song list.
+
 Pictures: textures/
 - Copy a picture from Mods/JunimoOrchestra/assets/textures/, change it, and save it in textures/ under the same name.
   It's used from the next time you start the game.
@@ -28,9 +31,12 @@ Pictures: textures/
     orchestra.png          288x672   Junimo musicians' instruments, 32x32 cells, and their concert dress
     ui.png                 232x236   the panel's pieces (change their colours: where each piece is can't change)
     fx.png                 36x9      the note particles, 9x9 each (white: the game tints them)
+    track.png              64x80     the Junimo Track: 4x4 tiles by what connects, then a row: the item's
+                                     icon, the Junimo print, the flower print (drawn on alternate tiles)
+    conductor.png          16x32     the Conductor Stand
 
 - Content Patcher packs can edit them too: they're the game assets Mods/link1412.JunimoOrchestra/Blocks, Items,
-  Classical, Band, Orchestra, UI and Fx.
+  Classical, Band, Orchestra, UI, Fx, Track and Conductor.
 
 Sharing yours
 - Copy this folder and give it a name of its own (e.g. "[JO] 8-bit Sounds"). In its manifest.json, change Name,
@@ -54,6 +60,9 @@ Sharing yours
 - 大的音色库占用的内存和文件一样大。
 - 音色库是每个玩家自己选的：联机时每个人听到的是自己选的那个。
 
+曲子：midi/
+- 把 .mid 文件放进 midi/，指挥台的曲子列表里就有了。
+
 贴图：textures/
 - 从 Mods/JunimoOrchestra/assets/textures/ 里复制一张图出来，改好以后用同样的文件名放进 textures/，
   下次启动游戏就换上了。
@@ -67,9 +76,12 @@ Sharing yours
     orchestra.png          288x672   祝尼魔乐手的乐器（一格 32x32）和它们的礼服
     ui.png                 232x236   面板的各个部件（可以改颜色，部件的位置不能变）
     fx.png                 36x9      飘出的小音符，每个 9x9（白色：游戏会给它们上色）
+    track.png              64x80     祝尼魔跑道：按连接方向排的 4x4 块，下面一行依次是物品图标、
+                                     祝尼魔印花、小花印花（两种印花隔一格画一个）
+    conductor.png          16x32     祝尼魔指挥台
 
 - 也可以用 Content Patcher 改，它们是游戏资源 Mods/link1412.JunimoOrchestra/Blocks、Items、Classical、Band、
-  Orchestra、UI、Fx。
+  Orchestra、UI、Fx、Track、Conductor。
 
 分享你做的
 - 复制一份这个文件夹，起个自己的名字（比如「[JO] 8-bit Sounds」），再改 manifest.json 里的 Name、Author 和

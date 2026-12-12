@@ -34,12 +34,17 @@ namespace JunimoOrchestra
         internal SoundNames Names = null!;
         internal SongLibrary Songs = new();
         internal SongPlayer SongPlayer = null!;
+        internal Conductor Conductor = null!;
+        internal Construction Construction { get; } = new();
 
         private BlockTriggers triggers = null!;
         private HoverLabel label = null!;
         internal MoveSpeed Speed = null!;
         private DebugBridge? debug;
+        internal bool ShowingNotes { get; private set; }    // the notes key is held
+        internal bool ForceNotes;    // the debug bridge
         private Texture2D? blocksTexture;
+        private Texture2D? trackSheet;
         private Texture2D? orchestraTexture;
         private Texture2D? classicalTexture;
         private Texture2D? bandTexture;
@@ -86,7 +91,15 @@ namespace JunimoOrchestra
             this.Visuals = new BlockVisuals(() => this.BlocksTexture, () => this.OrchestraTexture, () => this.ClassicalTexture, () => this.BandTexture);
             this.triggers = new BlockTriggers((l, t, o, f, p) => this.FireBlock(l, t, o, f, p), this.FireSongBlock, this.Songs, () => this.World.DefaultReach);
             this.label = new HoverLabel(this.Names);
-            this.Speed = new MoveSpeed(() => this.Config, this.Names, helper.Input);
+            this.Speed = new MoveSpeed(() => this.Config, this.Names, helper.Input, () => this.Conductor.TrackUnder(Game1.player)?.Speed,
+                percent =>
+                {
+                    if (this.Conductor.TrackUnder(Game1.player) is { } track)
+                        this.Conductor.SetSpeed(track.Machine, percent);
+                });
+            this.Conductor = new Conductor(this);
+            foreach (string folder in this.Conductor.SongFolders().SkipLast(1))
+                Directory.CreateDirectory(folder);    // where players put their own MIDI files
             Patches.Apply(this);
             this.debug = DebugBridge.TryCreate(this);
             if (this.debug != null)
@@ -101,26 +114,41 @@ namespace JunimoOrchestra
             helper.Events.Player.Warped += (_, e) =>
             {
                 if (e.IsLocalPlayer)
+                {
                     this.ArmFor(e.NewLocation);
+                    this.Conductor.Invalidate();
+                }
             };
             helper.Events.Display.RenderedWorld += (_, e) =>
             {
-                if (this.Config.ShowLabels && Context.IsWorldReady)
+                if (!Context.IsWorldReady)
+                    return;
+                this.Conductor.DrawPreview(e.SpriteBatch);
+                if (this.Config.ShowLabels)
                     this.label.DrawReach(e.SpriteBatch, this.World.DefaultReach);
+                if (this.ShowingNotes)
+                    this.label.DrawAll(e.SpriteBatch);
             };
             helper.Events.Display.RenderedHud += (_, e) =>
             {
                 if (!Context.IsWorldReady)
                     return;
-                if (this.Config.ShowLabels)
+                if (this.Config.ShowLabels && !this.ShowingNotes)    // the tags say it already
                     this.label.Draw(e.SpriteBatch);
                 this.Speed.Draw(e.SpriteBatch);
+            };
+            helper.Events.Display.RenderedStep += (_, e) =>
+            {
+                if (e.Step == StardewValley.Mods.RenderSteps.World_Sorted && Context.IsWorldReady)
+                    this.Construction.Draw(e.SpriteBatch);
             };
             helper.Events.Input.ButtonsChanged += (_, _) => this.Speed.OnButtonsChanged();
             helper.Events.Content.AssetsInvalidated += (_, e) =>
             {
                 if (e.NamesWithoutLocale.Any(name => name.IsEquivalentTo(ContentHooks.BlocksTexture)))
                     this.blocksTexture = null;
+                if (e.NamesWithoutLocale.Any(name => name.IsEquivalentTo(ContentHooks.TrackTexture)))
+                    this.trackSheet = null;
                 if (e.NamesWithoutLocale.Any(name => name.IsEquivalentTo(ContentHooks.UiTexture)))
                     this.uiAtlas = null;
                 if (e.NamesWithoutLocale.Any(name => name.IsEquivalentTo(ContentHooks.OrchestraTexture)))
@@ -142,6 +170,7 @@ namespace JunimoOrchestra
         internal Texture2D ClassicalTexture => this.classicalTexture ??= this.Helper.GameContent.Load<Texture2D>(ContentHooks.ClassicalTexture);
         /// <summary>The game's own Junimo with each family's instrument (the "band" look; see <see cref="ModernArt"/>).</summary>
         internal Texture2D BandTexture => this.bandTexture ??= this.Helper.GameContent.Load<Texture2D>(ContentHooks.BandTexture);
+        internal Texture2D TrackSheet => this.trackSheet ??= this.Helper.GameContent.Load<Texture2D>(ContentHooks.TrackTexture);
         internal Texture2D UiAtlas => this.uiAtlas ??= this.Helper.GameContent.Load<Texture2D>(ContentHooks.UiTexture);
 
         internal void SaveConfig() => this.Helper.WriteConfig(this.Config);
@@ -211,11 +240,14 @@ namespace JunimoOrchestra
             BlockSettings settings = BlockSettings.Read(obj, family);
             if (!relayed && (byPlayer ? !settings.TriggerByPlayers : !settings.TriggerByCreatures))
                 return;
-            var starts = this.Player.PlayBlock(location, tile, settings);
+            this.debug?.Fired(tile);
+            double? pace = this.Conductor.PaceOf(obj);
+            var starts = this.Player.PlayBlock(location, tile, settings, pace);
+            this.Construction.Reveal(location, tile);
             if (location == Game1.currentLocation)
                 this.Visuals.Played(location, tile, obj, family.Accent);
             if (starts != null && location == Game1.currentLocation)
-                this.ShowPlaying(location, tile, family, starts, settings);
+                this.ShowPlaying(location, tile, family, starts, settings, pace ?? 1);
             foreach ((int dx, int dy, int ticks) in Staging.Parse(settings.Stage).Relays)
                 this.relays.Add((Game1.ticks + ticks, location, tile + new Vector2(dx, dy)));
         }
@@ -253,6 +285,7 @@ namespace JunimoOrchestra
             if (location != Game1.currentLocation || Patches.BlockFamily(obj) is not Family family)
                 return;
             this.Visuals.Played(location, tile, obj, family.Accent);
+            this.Construction.Reveal(location, tile);
             // its notes, in seconds after now: the song's output plays the sample of the frame on screen
             var clock = new ExactClock(song.Blocks.Ppq, block.Tempo);
             double Seconds(long dt) => (block.Lead + clock.Numerator(dt) / (double)clock.Denominator) / ExactClock.Rate;
@@ -297,6 +330,14 @@ namespace JunimoOrchestra
             }
         }
 
+        /// <summary>The player right-clicked a conductor stand: open its panel.</summary>
+        internal void OnConductorActivated(SObject machine, Farmer who)
+        {
+            if (who != Game1.player || Game1.activeClickableMenu != null)
+                return;
+            Game1.activeClickableMenu = new ConductorMenu(this, machine.Location ?? Game1.currentLocation, machine);
+        }
+
         /// <summary>The player right-clicked a block: open the tuner.</summary>
         internal void OnBlockActivated(SObject obj, Family family, Farmer who)
         {
@@ -306,9 +347,10 @@ namespace JunimoOrchestra
             Game1.activeClickableMenu = new TunerMenu(this, location, obj, family);
         }
 
-        private void ShowPlaying(GameLocation location, Vector2 tile, Family family, IReadOnlyList<double> starts, BlockSettings settings)
+        private void ShowPlaying(GameLocation location, Vector2 tile, Family family, IReadOnlyList<double> starts, BlockSettings settings,
+            double rate)
         {
-            double secondsPerTick = 60.0 / settings.EffectiveTempo(this.World.DefaultTempo) / BlockSettings.Ppq;
+            double secondsPerTick = 60.0 / settings.EffectiveTempo(this.World.DefaultTempo) / BlockSettings.Ppq / rate;
             this.Visuals.Pulse(location, tile, starts, settings.Notes.Select(n => n.Duration * secondsPerTick).ToList(),
                 settings.Notes.Select(n => n.Pitch).ToList(), beat: secondsPerTick * BlockSettings.Ppq);
             if (this.Config.NoteParticles && !BlockVisuals.IsJunimo(settings.Look) && !Staging.Parse(settings.Stage).Ghost)
@@ -323,6 +365,8 @@ namespace JunimoOrchestra
                 return;
             foreach (Family family in Families.All)
                 Game1.player.craftingRecipes.TryAdd(family.ItemId, 0);
+            Game1.player.craftingRecipes.TryAdd(Conductor.TrackId, 0);
+            Game1.player.craftingRecipes.TryAdd(Conductor.MachineId, 0);
             if (!GameStateQuery.CheckConditions("IS_COMMUNITY_CENTER_COMPLETE"))
                 return;
             bool learned = false;
@@ -337,6 +381,8 @@ namespace JunimoOrchestra
         ****/
         private void OnUpdateTicked(object? sender, UpdateTickedEventArgs e)
         {
+            this.Speed.Update();
+            this.ShowingNotes = this.Config.ShowNotes.IsDown() || this.ForceNotes;
             if (!this.Engine.IsReady && this.Engine.LoadError == null)
                 this.Engine.TryStart();
             else if (this.Engine.LoadError != null && !this.reportedLoadError)
@@ -383,8 +429,12 @@ namespace JunimoOrchestra
                 if (this.relays.Count > 0)
                     this.RunRelays();
                 this.Engine.EndTick();
+                this.Construction.Update();
                 if (e.IsMultipleOf(60))
+                {
                     this.Visuals.Prune();
+                    this.Conductor.Invalidate();    // stands come and go by other hands too
+                }
                 // after this frame's blocks: the songs' audio may go on up to the next frame
                 this.SongPlayer.Update(Game1.ticks, this.Config.MasterVolume / 127f * Game1.options.soundVolumeLevel);
                 if (this.SongPlayer.RunEnded)
@@ -402,6 +452,7 @@ namespace JunimoOrchestra
 
         private void OnSaving(object? sender, SavingEventArgs e)
         {
+            this.Construction.Stop();
             if (Context.IsMainPlayer)
                 this.Helper.Data.WriteSaveData(WorldSettings.SaveKey, this.World);
         }
@@ -414,8 +465,11 @@ namespace JunimoOrchestra
             this.Speed.Reset();
             this.relays.Clear();
             this.Visuals.Clear();
+            this.Construction.Stop();
             this.World = new WorldSettings();
             this.ApplyOutput();
+            this.Conductor.HidePreview();
+            this.Conductor.Invalidate();
             SpriteCache.Clear();
         }
     }

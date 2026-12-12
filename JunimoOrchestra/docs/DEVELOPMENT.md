@@ -39,12 +39,20 @@ python3 blocks.py      # assets/textures/blocks.png：17 个方块 + 闪光层
 python3 junimo_classical.py   # assets/textures/junimo_classical.png：古典祝尼魔（要游戏的 Characters/Junimo.png）
 python3 junimo_items.py       # assets/textures/items.png：三种祝尼魔物品的图标
 python3 fx.py          # assets/textures/fx.png：飘出的小音符
+python3 track.py       # assets/textures/track.png、conductor.png：跑道和指挥台
+python3 ../tools/songs/make_songs.py   # assets/midi/：指挥台自带的公版曲（要 mido）
 python3 export_ui.py   # assets/textures/ui.png + src/UI/Pix/PixData.g.cs：面板底图、调色板、图标
 python3 i18n_gen.py    # i18n/default.json、i18n/zh.json（音色名在 gm.py）
 python3 mockup11.py    # 各版本的界面示意图（mockup*.py），不用开游戏就能看界面
 ```
 
 面板的绘制代码（`src/UI/Pix`）是 `art/ui.py` 的逐像素移植，所以游戏里和示意图一样。
+
+## 指挥台
+
+`src/Track/`（MIDI 解析、跑道识别、方块排布）不依赖游戏，测试在仓库的 `JunimoOrchestra.Tests/`：
+`dotnet test ../JunimoOrchestra.Tests`。最重要的一条按游戏的触发规则沿跑道走一遍：每个方块恰好响一次，每个音落在原本的时刻。
+游戏里的部分是 `src/Game/Conductor.cs` 和 `src/UI/ConductorMenu.cs`。
 
 ## 调试桥
 
@@ -74,7 +82,9 @@ python3 mockup11.py    # 各版本的界面示意图（mockup*.py），不用开
 | `lang en\|zh` | 本次切换语言（不写进设置） |
 | `slot N` | 选工具栏第 N 格（选空格子就是空手） |
 | `speed [百分比]` | 走路速度，并报告现在走一格多少秒、地板加速 |
-| `run 方向 格数` / `lastrun` | 按住方向键跑 N 格（0 上 1 右 2 下 3 左，真的走，有碰撞和地板加速），报告每格几帧、几秒 |
+| `run 方向 格数 [方向 格数…]` / `lastrun` | 按住方向键跑 N 格（0 上 1 右 2 下 3 左，真的走，有碰撞和地板加速），多给几对就不松键拐弯；报告每格几帧、几秒 |
+| `unfloor x0 y0 x1 y1` / `notes on\|off` | 掀掉这一片的地板 / 不按键就显示所有方块的音名（截图用） |
+| `stand x y` / `cclick x y` / `fired` | 指挥台记着什么、会摆什么 / 点指挥台面板（美术像素）/ 上次以来触发过的方块和帧号 |
 | `newgame 名字 农场名 最喜欢的东西` | 标题画面上开新游戏（标准农场，跳过开场），会马上存一次 |
 | `clearfarm` | 清空农场的杂物、树、草、树桩和大石头（建筑和灌木留着） |
 | `map x0 y0 x1 y1 文件` | 把一片格子写进文件：`.` 空、`o` 物体、`f` 地板、`w` 水、`#` 不能放 |

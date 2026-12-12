@@ -39,12 +39,14 @@ namespace JunimoOrchestra.Audio
 
         /// <summary>Play a placed block, mixed for where the local player is standing.</summary>
         /// <returns>The note start times in seconds (for visuals), or null if nothing was played.</returns>
-        public IReadOnlyList<double>? PlayBlock(GameLocation location, Vector2 tile, BlockSettings settings)
+        /// <param name="pace">For a block that keeps the player's speed (on a Junimo track): how much faster than its
+        /// own tempo; null for the rest.</param>
+        public IReadOnlyList<double>? PlayBlock(GameLocation location, Vector2 tile, BlockSettings settings, double? pace = null)
         {
             (float gain, float pan) = this.Spatial(location, tile);
             if (gain <= 0.01f)
                 return null;
-            return this.Play(GroupFor(location, tile), settings, gain, pan, Game1.ticks);
+            return this.Play(GroupFor(location, tile), settings, gain, pan, Game1.ticks, pace);
         }
 
         /// <summary>Play settings without spatial mixing (panel preview).</summary>
@@ -55,14 +57,14 @@ namespace JunimoOrchestra.Audio
 
         public void StopBlock(GameLocation location, Vector2 tile) => this.engine.StopGroup(GroupFor(location, tile));
 
-        public IReadOnlyList<double>? Play(long group, BlockSettings settings, float gain, float pan, long? gameTick = null)
+        public IReadOnlyList<double>? Play(long group, BlockSettings settings, float gain, float pan, long? gameTick = null, double? pace = null)
         {
             if (!this.engine.IsReady || settings.Notes.Count == 0)
                 return null;
 
             WorldSettings world = this.world();
             int tempo = settings.EffectiveTempo(world.DefaultTempo);
-            double secondsPerTick = 60.0 / tempo / BlockSettings.Ppq;
+            double secondsPerTick = 60.0 / tempo / BlockSettings.Ppq / (pace ?? 1);
             int transpose = settings.IsDrumKit ? 0 : world.Transpose;
 
             var notes = new List<ScheduledNote>(settings.Notes.Count);
@@ -91,7 +93,7 @@ namespace JunimoOrchestra.Audio
                 Vibrato: settings.Vibrato,
                 Pan: panValue);
 
-            this.engine.PlayPhrase(group, parameters, notes, gameTick);
+            this.engine.PlayPhrase(group, parameters, notes, gameTick, paced: pace != null);
             return starts;
         }
 
