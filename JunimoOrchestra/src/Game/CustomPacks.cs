@@ -34,7 +34,10 @@ namespace JunimoOrchestra.Game
         /// <summary>One of our pictures (assets/textures/{file}), or a pack's in its place: the last pack's that has it
         /// at our size. A pack's at another size would draw the wrong part of itself, so it's passed over (the log says).
         /// </summary>
-        public Texture2D Texture(string file)
+        public Texture2D Texture(string file) => this.Texture(file, out _);
+
+        /// <param name="isOurs">Whether no pack's was used.</param>
+        public Texture2D Texture(string file, out bool isOurs)
         {
             Texture2D ours = this.helper.ModContent.Load<Texture2D>($"assets/{TexturesFolder}/{file}");
             string path = $"{TexturesFolder}/{file}";
@@ -60,10 +63,15 @@ namespace JunimoOrchestra.Game
                 }
                 string others = string.Join(", ", having.Take(i).Select(p => p.Manifest.Name));
                 this.Report($"{path}: {pack.Manifest.Name}'s" + (others.Length > 0 ? $" (not {others}'s)" : ""), LogLevel.Info);
+                isOurs = false;
                 return theirs;
             }
+            isOurs = true;
             return ours;
         }
+
+        /// <summary>A folder of this name in each pack (whether or not the pack has it).</summary>
+        public IEnumerable<string> Folders(string name) => this.packs.Select(p => Path.Combine(p.DirectoryPath, name));
 
         /// <summary>The SoundFonts in the packs, as the setting names them: "{pack's UniqueID}/{file}".</summary>
         public IEnumerable<string> SoundFonts()

@@ -31,7 +31,16 @@ namespace JunimoOrchestra.Dev
         private Func<bool>? waitUntil;
         private DateTime waitSince;
         private string? pendingShot;
+        private long updates;
         private string? lastRun;
+        private readonly List<(int Tick, Vector2 Tile)> fired = new();
+
+        /// <summary>A block was set off (for the "fired" command).</summary>
+        public void Fired(Vector2 tile)
+        {
+            if (this.fired.Count < 4000)
+                this.fired.Add((Game1.ticks, tile));
+        }
 
         public static DebugBridge? TryCreate(ModEntry mod)
         {
@@ -56,10 +65,13 @@ namespace JunimoOrchestra.Dev
 
         public void Update()
         {
+            if (Game1.options != null)
+                Game1.options.pauseWhenOutOfFocus = false; // commands must run while another window has the focus
             if (Context.IsWorldReady)
                 Game1.gameTimeInterval = 0; // freeze the clock: tests must never reach bedtime/saving
 
-            if (Game1.ticks % 10 == 0 && File.Exists(this.cmdPath))
+            // its own count: the game's ticks stand still while it's paused
+            if (this.updates++ % 10 == 0 && File.Exists(this.cmdPath))
             {
                 string[] lines = File.ReadAllLines(this.cmdPath);
                 File.Delete(this.cmdPath);
@@ -174,7 +186,8 @@ namespace JunimoOrchestra.Dev
                 {
                     SObject obj = Game1.currentLocation.objects[new Vector2(I(1), I(2))];
                     obj.modData.TryGetValue(BlockSettings.ModDataKey, out string? raw);
-                    return $"{obj.QualifiedItemId} {raw ?? "(default)"}";
+                    return $"{obj.QualifiedItemId} {raw ?? "(default)"}"
+                        + (Game.Conductor.SetOffFrom(obj, out var from) ? $" from={from.X},{from.Y}" : "");
                 }
 
                 case "play":
@@ -204,9 +217,23 @@ namespace JunimoOrchestra.Dev
                     return "";
 
                 case "speed": // set the movement speed (percent), report what a tile takes her
+                    if (a.Length > 2)    // speed percent ticks: change it that long from now, say in the middle of a run
+                    {
+                        int percent = I(1), left = I(2);
+                        EventHandler<StardewModdingAPI.Events.UpdateTickedEventArgs> later = null!;
+                        later = (_, _) =>
+                        {
+                            if (--left > 0)
+                                return;
+                            this.mod.Helper.Events.GameLoop.UpdateTicked -= later;
+                            this.mod.Speed.Set(percent);
+                        };
+                        this.mod.Helper.Events.GameLoop.UpdateTicked += later;
+                        return $"{percent}% in {left} ticks";
+                    }
                     if (a.Length > 1)
                         this.mod.Speed.Set(I(1));
-                    return $"{JunimoOrchestra.Game.MoveSpeed.Percent}% {JunimoOrchestra.Game.MoveSpeed.SecondsPerTile(Game1.player):0.000} s/tile running={Game1.player.running} buff={Game1.player.temporarySpeedBuff}";
+                    return $"{this.mod.Speed.Current}% {JunimoOrchestra.Game.MoveSpeed.SecondsPerTile(Game1.player):0.000} s/tile running={Game1.player.running} buff={Game1.player.temporarySpeedBuff}";
 
                 case "slot": // pick a toolbar slot (an empty one: nothing held up)
                     Game1.player.CurrentToolIndex = I(1);
@@ -214,8 +241,9 @@ namespace JunimoOrchestra.Dev
 
                 case "give": // a block of a family, or a Junimo item ("classical", "musician")
                 {
-                    string id = Families.All.FirstOrDefault(f => f.Key == a[1])?.QualifiedItemId
-                        ?? JunimoKinds.All.First(k => k.Key == a[1]).QualifiedItemId;
+                    string id = a[1].StartsWith('(') ? a[1]
+                        : Families.All.FirstOrDefault(f => f.Key == a[1])?.QualifiedItemId
+                          ?? JunimoKinds.All.First(k => k.Key == a[1]).QualifiedItemId;
                     Game1.player.addItemToInventory(ItemRegistry.Create(id, a.Length > 2 ? I(2) : 1));
                     return "";
                 }
@@ -303,6 +331,20 @@ namespace JunimoOrchestra.Dev
                     return $"{x1 - x0 + 1}x{y1 - y0 + 1} from {x0},{y0}";
                 }
 
+                case "unfloor": // take up the floors in a rectangle: unfloor x0 y0 x1 y1
+                {
+                    int n = 0;
+                    for (int y = I(2); y <= I(4); y++)
+                        for (int x = I(1); x <= I(3); x++)
+                            if (Game1.currentLocation.terrainFeatures.TryGetValue(new Vector2(x, y), out var feature)
+                                && feature is StardewValley.TerrainFeatures.Flooring && Game1.currentLocation.terrainFeatures.Remove(new Vector2(x, y)))
+                                n++;
+                    return $"{n} tiles";
+                }
+                case "notes": // show the note tags without the key, for a screenshot: notes on|off
+                    this.mod.ForceNotes = a[1] == "on";
+                    return "";
+
                 case "floor": // lay a floor or path over a rectangle: floor <id> x0 y0 x1 y1 (ids as Data/FloorsAndPaths)
                 {
                     int n = 0;
@@ -349,13 +391,17 @@ namespace JunimoOrchestra.Dev
 
                 case "run": // run across N tiles with the movement key held down (0 up, 1 right, 2 down, 3 left); "lastrun" reports
                 {
-                    int dir = I(1), tiles = I(2);
+                    // more pairs make more legs, turned without letting go: run 1 40 2 4 3 40
+                    var legs = new Queue<(int Dir, int Tiles)>();
+                    for (int i = 1; i + 1 < a.Length; i += 2)
+                        legs.Enqueue((I(i), I(i + 1)));
+                    (int dir, int tiles) = legs.Dequeue();
                     Point start = Game1.player.TilePoint;
                     var crossed = new List<(int Tick, double Seconds)>();
                     var clock = System.Diagnostics.Stopwatch.StartNew();
                     Point last = start;
-                    var keys = dir switch { 0 => Game1.options.moveUpButton, 1 => Game1.options.moveRightButton, 2 => Game1.options.moveDownButton, _ => Game1.options.moveLeftButton };
-                    SButton key = keys[0].key.ToSButton();
+                    static SButton KeyFor(int d) => (d switch { 0 => Game1.options.moveUpButton, 1 => Game1.options.moveRightButton, 2 => Game1.options.moveDownButton, _ => Game1.options.moveLeftButton })[0].key.ToSButton();
+                    SButton key = KeyFor(dir);
                     // SMAPI's own input override (what Suppress uses), pressed before each update: cleared again after it.
                     // Plain reflection: SMAPI's reflection helper won't reach its internals (fine for a dev-only tool)
                     var press = Game1.input.GetType().GetMethod("OverrideButton", System.Reflection.BindingFlags.Instance
@@ -373,6 +419,11 @@ namespace JunimoOrchestra.Dev
                             last = now;
                         }
                         bool there = Math.Abs(now.X - start.X) + Math.Abs(now.Y - start.Y) >= tiles;
+                        if (there && legs.Count > 0)
+                        {
+                            (dir, tiles) = legs.Dequeue();
+                            (start, key, there) = (now, KeyFor(dir), false);
+                        }
                         if (!there && clock.Elapsed.TotalSeconds < 60)
                             return false;
                         this.mod.Helper.Events.GameLoop.UpdateTicking -= hold;
@@ -448,6 +499,37 @@ namespace JunimoOrchestra.Dev
                 case "hover":
                     Game1.activeClickableMenu?.performHoverAction(I(1), I(2));
                     return "";
+
+                case "fired": // blocks set off since the last "fired": x,y@ticks after the first
+                {
+                    if (this.fired.Count == 0)
+                        return "none";
+                    int first = this.fired[0].Tick;
+                    string list = string.Join(" ", this.fired.Select(f => $"{f.Tile.X},{f.Tile.Y}@{f.Tick - first}"));
+                    this.fired.Clear();
+                    return list;
+                }
+
+                case "stand": // what a conductor stand remembers and would lay: stand x y
+                {
+                    SObject machine = Game1.currentLocation.objects[new Vector2(I(1), I(2))];
+                    Game.ConductorSettings stand = Game.ConductorSettings.Read(machine);
+                    Game.ConductorPlan plan = this.mod.Conductor.Plan(Game1.currentLocation, machine, stand);
+                    int laidNow = Game1.currentLocation.objects.Values.Count(o => o.modData.ContainsKey(Game.Conductor.BlockKey));
+                    return $"song={stand.Song} pace={stand.Pace:0.###} walk={JunimoOrchestra.Game.MoveSpeed.Percent}% grain={stand.Grain} speed={stand.Speed}% route={plan.Route.Count} problem={plan.Problem} "
+                        + $"spt={plan.SecondsPerTile:0.000} planned={plan.Plan?.Blocks.Count} needed={plan.Plan?.NeededTiles} "
+                        + $"covered={plan.Plan?.Covered:0.0}/{plan.Plan?.Duration:0.0} dropped={plan.Plan?.Dropped.Count} "
+                        + $"onTheGround={laidNow}";
+                }
+
+                case "cclick": // click the conductor panel, in art pixels
+                {
+                    if (Game1.activeClickableMenu is not UI.ConductorMenu panel)
+                        throw new InvalidOperationException("conductor panel not open");
+                    Point at = panel.ScreenOf(I(1), I(2));
+                    panel.receiveLeftClick(at.X + 2, at.Y + 2);
+                    return "";
+                }
 
                 // panel input in art pixels (see mockups: panel is 232x160)
                 case "aclick":

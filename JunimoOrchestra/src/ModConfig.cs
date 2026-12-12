@@ -18,6 +18,10 @@ namespace JunimoOrchestra
         /// <summary>Little music notes float up when a block plays.</summary>
         public bool NoteParticles { get; set; } = true;
 
+        /// <summary>Don't draw the Junimo track. It works as before and shows faintly while she holds a track tile, a
+        /// pickaxe or an axe (see <see cref="Game.TrackFloor"/>).</summary>
+        public bool HideTrack { get; set; }
+
         /// <summary>The panel's notes tab picks each note by octave and name, and its length and delay by note value,
         /// instead of the piano roll; off, it's the full roll with velocity and exact ticks.</summary>
         public bool SimpleNotes { get; set; } = true;
@@ -35,6 +39,9 @@ namespace JunimoOrchestra
 
         /// <summary>Back to normal speed.</summary>
         public KeybindList SpeedReset { get; set; } = KeybindList.Parse("OemPipe");
+
+        /// <summary>Held down, every block in view is tagged with its notes (Alt; Option on a Mac).</summary>
+        public KeybindList ShowNotes { get; set; } = KeybindList.Parse("LeftAlt");
 
         /****
         ** Film tools only: set while the game runs (the debug bridge's "song source", the director's "set jo.Config..."),

@@ -34,6 +34,10 @@ namespace JunimoOrchestra.Data
 
     internal static class JunimoKinds
     {
+        /// <summary>The ingredient field of their recipes ("id count"): the game logs an error for a blank one, so it asks
+        /// for no fiber, and <see cref="Game.Patches"/> takes that line out of the recipe.</summary>
+        public const string NoIngredients = "771 0";
+
         public static readonly JunimoKind Classical = new("classical", 0, "classical");
         public static readonly JunimoKind Musician = new("musician", 1, Game.OrchestraArt.MusicianLook);
         public static readonly JunimoKind Band = new("band", 2, Game.ModernArt.Look);

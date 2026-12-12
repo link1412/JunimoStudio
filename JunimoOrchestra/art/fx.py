@@ -61,5 +61,4 @@ def build() -> Image.Image:
 if __name__ == '__main__':
     out = ROOT / 'assets' / 'textures' / 'fx.png'
     build().save(out)
-    build().resize((CELL * len(ORDER) * 8, CELL * 8), Image.NEAREST).save(ROOT / 'preview' / 'fx_x8.png') if (ROOT / 'preview').exists() else None
     print('wrote', out)

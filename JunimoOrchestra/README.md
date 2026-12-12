@@ -1,9 +1,10 @@
 # Junimo Orchestra
 
 17 instrument blocks for Stardew Valley that play every General MIDI instrument. Walk past a block and it plays;
-right-click it to tune it in a strawberry-milk panel. Three kinds of Junimo can play them too.
+right-click it to tune it in a strawberry-milk panel. Three kinds of Junimo can play them too. New in 1.0.2: the
+[Conductor Stand](#the-conductor-stand-a-song-without-knowing-any-music-theory) lays a MIDI file out as blocks for you.
 
-**[中文说明](README.zh.md)** · **[Download](https://github.com/link1412/JunimoStudio/releases)**
+**[中文说明](README.zh.md)** · **[Download](https://github.com/link1412/JunimoStudio/releases)** · **[Nexus Mods](https://www.nexusmods.com/stardewvalley/mods/53635)**
 
 ![A row of all 17 blocks on the beach](docs/screenshots/blocks.png)
 
@@ -12,7 +13,8 @@ right-click it to tune it in a strawberry-milk panel. Three kinds of Junimo can 
 1. Install [SMAPI](https://smapi.io/) 4.0 or later (Stardew Valley 1.6).
 2. Unzip the release into your game's `Mods` folder. You get two folders: `JunimoOrchestra`, the mod, and
    `[JO] Custom`, for your own SoundFonts and pictures (an update never touches it).
-3. Start the game. You know the 17 block recipes right away: 5 wood and 5 fiber make 100 blocks.
+3. Start the game. You know the recipes right away: the 17 blocks (5 wood and 5 fiber make 100), the Junimo Track
+   and the Conductor Stand.
 
 **Example save:** [JunimoOrchestra-showcase-save.zip](https://github.com/link1412/JunimoStudio/releases/download/v1.0.0/JunimoOrchestra-showcase-save.zip)
 is a farm with four rows of tunes below the house: *Für Elise* (two ways), Debussy's *First Arabesque* and Mozart's
@@ -25,6 +27,7 @@ is a farm with four rows of tunes below the house: *Für Elise* (two ways), Debu
 |---|---|
 | Walk next to a block | Plays it (standing still doesn't repeat it) |
 | Hover a block | Shows its instrument and notes, and the tiles that set it off |
+| Hold left Alt (Option on a Mac) | Tags every block on screen with its notes |
 | Right-click a block | Opens the tuner; Space plays the block |
 | `[` / `]` / `\` | Walk slower / faster / back to 100% (25–200%; with Shift, 5% at a time) |
 
@@ -81,6 +84,29 @@ Full page:
 
 </details>
 
+## The Conductor Stand: a song without knowing any music theory
+
+![A Conductor Stand, its Junimo Track and the blocks it laid, mid-run](docs/screenshots/conductor.png)
+
+1. Craft **Junimo Track** (5 wood + 5 fiber makes 100 tiles) and a **Conductor Stand** (20 wood + 20 fiber).
+2. Lay a track one tile wide, any shape with bends but no forks, and put the stand at one end.
+3. Right-click the stand: pick a MIDI file, switch parts on or off (▶ plays a part on its own), **Preview** where the blocks go, then **Build**.
+4. Run along the track from the stand's end. On the track you run at the song's own speed.
+
+![Running along the track: each block hops as it plays](docs/screenshots/conductor-run.gif)
+
+![The Conductor Stand's panel](docs/screenshots/en-conductor.png)
+
+- Four public-domain songs come with it. Put your own `.mid` files in `[JO] Custom/midi/` (updates leave it alone) or `JunimoOrchestra/midi/`.
+- Before you lay any track, the panel says how many tiles the song takes. On a shorter track you run slower (down to 50%), and past that only the start fits.
+- The track is a mossy path with flowers and Junimo prints. Tick **Hide track** on the panel and it isn't drawn but still works; it shows faintly while you hold a track tile, a pickaxe or an axe, so you can change the route.
+- **Blocks** on the panel: **Fine** (the default) aims for one note a block, with a chord standing in a column out from the track (up to 4 tiles) so it hops all at once; notes share a block only where there's no room. **Mid** is about a beat a block and **Big** a bar a block. Build again after changing it.
+- **Speed** belongs to the stand and its track: set it with − + on the panel, or with `[` `]` while on the track, and the whole song follows. **Reset speed** (or `\`) goes back to the track's own speed. Off the track you walk as usual.
+- A laid block answers to its own track tile only (hover it to see which), so stretches of track can lie close without setting off each other's blocks. Three tiles between them gives chords the most room.
+- What it lays are instrument blocks: right-click to change them. Knock one loose and place it again and it plays like any other, when you step next to it. Building costs no materials; **Clear** takes away only that stand's blocks and gives nothing back.
+- Knock the stand down and its blocks go with it. It remembers its song: set it down again and press **Build**.
+- You do the steering: turning a corner can shift the beat by a tenth of a second or two.
+
 ## Junimos
 
 Restore the Community Center and the Junimos leave you three recipes (free, 100 at a time):
@@ -101,7 +127,8 @@ They go in `Mods/[JO] Custom` (its `README.txt` has the details):
   why. Each player picks their own.
 - **`textures/`**: a PNG with the same name and size as one in `JunimoOrchestra/assets/textures/` replaces it: the
   blocks, the Junimos, the item icons, the panel, the note particles. Content Patcher can edit them too, as
-  `Mods/link1412.JunimoOrchestra/Blocks`, `Items`, `Classical`, `Band`, `Orchestra`, `UI` and `Fx`.
+  `Mods/link1412.JunimoOrchestra/Blocks`, `Items`, `Classical`, `Band`, `Orchestra`, `UI`, `Fx`, `Track` and
+  `Conductor`.
 - **Sharing**: copy the folder and give the copy a name and UniqueID of its own. Any number of these can be installed
   side by side.
 
@@ -116,6 +143,8 @@ In the Global tab, in [Generic Mod Config Menu](https://www.nexusmods.com/starde
 | `SpatialAudio` | true | Quieter with distance, panned by position |
 | `ShowLabels` | true | The instrument and notes over a hovered block |
 | `NoteParticles` | true | Little notes float up as a block plays |
+| `HideTrack` | false | Don't draw the Junimo Track (it still works) |
+| `ShowNotes` | left Alt | Hold to tag every block with its notes |
 | `SimpleNotes` | true | The simple Notes page; off for the full piano roll |
 | `AutoLearnRecipes` | true | Learn the recipes automatically |
 | `SpeedSlower` / `SpeedFaster` / `SpeedReset` | `[` / `]` / `\` | Walking speed keys |
@@ -140,8 +169,9 @@ The save's tempo, reach, reverb space and key are stored in the save.
 
 - Stardew Valley 1.6 with SMAPI 4.0+, mouse and keyboard, English and Chinese. Tested on macOS; the sound goes
   through the game's own audio output, so Windows and Linux should work the same.
-- Multiplayer hasn't been tested much yet. A block keeps its setup on itself, so everyone with the mod hears the same
-  tune; the save's tempo, reach, space and key are the host's for now.
+- Multiplayer hasn't been tested much yet, and the Conductor Stand not at all. A block keeps its setup on itself, so
+  everyone with the mod hears the same tune; the save's tempo, reach, space and key are the host's for now.
+- No gamepad controls in the tuner or the Conductor Stand's panel yet.
 
 ## Credits and licenses
 

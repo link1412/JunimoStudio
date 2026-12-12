@@ -1,8 +1,8 @@
 # 祝尼魔乐团 Junimo Orchestra
 
-给星露谷加 17 种乐器方块，覆盖全部 General MIDI 音色。走过方块它就会响；右键打开草莓牛奶配色的调音面板。还有三种祝尼魔会帮你演奏。
+给星露谷加 17 种乐器方块，覆盖全部 General MIDI 音色。走过方块它就会响；右键打开草莓牛奶配色的调音面板。还有三种祝尼魔会帮你演奏。1.0.2 新增[祝尼魔指挥台](#指挥台不懂乐理也能铺一首曲子)：选一首 MIDI，它帮你把方块摆好。
 
-**[English](README.md)** · **[下载](https://github.com/link1412/JunimoStudio/releases)**
+**[English](README.md)** · **[下载](https://github.com/link1412/JunimoStudio/releases)** · **[N 网](https://www.nexusmods.com/stardewvalley/mods/53635)**
 
 ![海边一排 17 种方块](JunimoOrchestra/docs/screenshots/blocks.png)
 
@@ -10,7 +10,7 @@
 
 1. 安装 [SMAPI](https://smapi.io/) 4.0 或更高版本（星露谷 1.6）。
 2. 把发布包解压到游戏的 `Mods` 文件夹，会得到两个文件夹：`JunimoOrchestra` 是模组本体，`[JO] Custom` 放你自己的音色库和贴图（更新模组不会动它）。
-3. 启动游戏，17 个方块的配方一开始就会：5 木材 + 5 纤维做 100 个。
+3. 启动游戏，配方一开始就会：17 种方块（5 木材 + 5 纤维做 100 个）、祝尼魔跑道和指挥台。
 
 **示例存档**：[JunimoOrchestra-showcase-save.zip](https://github.com/link1412/JunimoStudio/releases/download/v1.0.0/JunimoOrchestra-showcase-save.zip) 是一个房子下面摆好四排曲子的农场：《致爱丽丝》（两种摆法）、德彪西《第一阿拉伯风格曲》、莫扎特《弦乐小夜曲》。解压到存档文件夹（Windows：`%AppData%\StardewValley\Saves`；macOS 和 Linux：`~/.config/StardewValley/Saves`），载入 Maestro 的农场，用 100% 的速度沿着每条小路从左往右跑。
 
@@ -20,6 +20,7 @@
 |---|---|
 | 走到方块旁边 | 演奏（站着不动不会重复） |
 | 鼠标停在方块上 | 显示音色和音符，以及从哪些格子能触发它 |
+| 按住左 Alt（Mac 上是 Option） | 画面里每个方块都标出自己的音 |
 | 右键方块 | 打开调音面板；空格试听 |
 | `[` / `]` / `\` | 走慢一点 / 快一点 / 回到 100%（25%–200%；按住 Shift 每次 5%） |
 
@@ -66,6 +67,29 @@
 
 </details>
 
+## 指挥台：不懂乐理也能铺一首曲子
+
+![指挥台、祝尼魔跑道和它摆出来的方块，正跑到一半](JunimoOrchestra/docs/screenshots/conductor.png)
+
+1. 合成**祝尼魔跑道**（5 木材 + 5 纤维做 100 格）和**祝尼魔指挥台**（20 木材 + 20 纤维）。
+2. 铺一条一格宽的跑道，形状随意，可以拐弯，不能分叉。指挥台放在跑道的一头。
+3. 右键指挥台：选一首 MIDI、开关声部（点 ▶ 单独试听某个声部），点**预览**看方块会摆在哪，点**生成**。
+4. 从指挥台那头沿跑道跑过去。走在跑道上会自动按这首曲子的速度跑。
+
+![沿跑道跑过去，方块一边响一边跳](JunimoOrchestra/docs/screenshots/conductor-run.gif)
+
+![指挥台面板](JunimoOrchestra/docs/screenshots/zh-conductor.png)
+
+- 自带 4 首公版曲。自己的 `.mid` 放进 `[JO] Custom/midi/`（更新模组不会动它）或 `JunimoOrchestra/midi/`。
+- 还没铺跑道时，面板就会告诉你这首要铺多少格。跑道不够长时走速会自动放慢（最低 50%），再短就只放得下前面一段。
+- 跑道是长着小花、印着祝尼魔的苔藓小路。嫌它占地方，勾上面板里的“隐藏跑道”就不画了，照常能跑；手里拿着跑道地砖、镐或斧头时会半透明显示，方便改路线。
+- **方块疏密**在面板上选：“细”（默认）尽量一个方块一个音，和弦沿着跑道往外排成一列（最远 4 格），跑过去整列一起跳，实在没空位的地方才合在一块；“中”大约一拍一块；“粗”一小节一块。改了要重新点“生成”。
+- **速度**记在指挥台上，只管它那条跑道：面板上加减，或在跑道上按 `[` `]`，整首曲子跟着快慢；“重置速度”（或 `\`）回到合适的速度。下了跑道还是平常的走路速度。
+- 生成的方块只认自己那一格跑道（鼠标停上去会标出是哪一格），所以跑道挨得近也不会串音。两条跑道之间空三格，和弦最排得开。
+- 生成的就是乐器方块，右键能改；敲下来重新摆，就和手动摆的方块一样，走到旁边就响。生成不花材料，**清除**只拿走这台指挥台自己摆的方块，不返还物品。
+- 敲下指挥台时，它摆的方块一起清掉。曲子它记着，重新放下点**生成**就回来了。
+- 方向是你自己按的，每拐一个弯节拍可能差零点一两秒。
+
 ## 祝尼魔
 
 修好社区中心后，祝尼魔会留给你三个配方（不要材料，一次 100 个）：
@@ -81,7 +105,7 @@
 放在 `Mods/[JO] Custom` 里（详细说明见里面的 `README.txt`）：
 
 - **`soundfonts/`**：放进 `.sf2`，在全局页用 ‹ › 选。音色名、变体和鼓组都跟着音色库走。加载不了的话继续用自带的，并提示原因。音色库是每个玩家自己选的。
-- **`textures/`**：和 `JunimoOrchestra/assets/textures/` 里的图同名同尺寸的 png 会替换掉原图：方块、祝尼魔、物品图标、面板、小音符都能换。也可以用 Content Patcher 改，它们是游戏资源 `Mods/link1412.JunimoOrchestra/Blocks`、`Items`、`Classical`、`Band`、`Orchestra`、`UI`、`Fx`。
+- **`textures/`**：和 `JunimoOrchestra/assets/textures/` 里的图同名同尺寸的 png 会替换掉原图：方块、祝尼魔、物品图标、面板、小音符都能换。也可以用 Content Patcher 改，它们是游戏资源 `Mods/link1412.JunimoOrchestra/Blocks`、`Items`、`Classical`、`Band`、`Orchestra`、`UI`、`Fx`、`Track`、`Conductor`。
 - **分享**：复制一份这个文件夹，起个自己的名字和 UniqueID。这样的文件夹可以同时装好几个。
 
 ## 设置
@@ -94,6 +118,8 @@
 | `SpatialAudio` | true | 离得越远越小声，左右声道跟着位置走 |
 | `ShowLabels` | true | 鼠标停在方块上时显示音色和音符 |
 | `NoteParticles` | true | 演奏时飘出小音符 |
+| `HideTrack` | false | 不画祝尼魔跑道（照常能用） |
+| `ShowNotes` | 左 Alt | 按住时每个方块标出自己的音 |
 | `SimpleNotes` | true | 简化音符页；关掉是完整的钢琴卷帘 |
 | `AutoLearnRecipes` | true | 自动学会配方 |
 | `SpeedSlower` / `SpeedFaster` / `SpeedReset` | `[` / `]` / `\` | 走路速度的按键 |
@@ -117,7 +143,8 @@
 ## 兼容性
 
 - 星露谷 1.6 + SMAPI 4.0 以上，鼠标和键盘，中文和英文界面。在 macOS 上测过；声音走游戏自己的音频输出，Windows 和 Linux 应该一样能用。
-- 联机还没有充分测试。每个方块的设置存在方块自己身上，装了模组的玩家听到的是同一个调子；存档的速度、触发距离、空间、移调暂时只对房主有效。
+- 联机还没有充分测试，指挥台完全没测过。每个方块的设置存在方块自己身上，装了模组的玩家听到的是同一个调子；存档的速度、触发距离、空间、移调暂时只对房主有效。
+- 调音面板和指挥台面板还不支持手柄。
 
 ## 致谢与许可
 

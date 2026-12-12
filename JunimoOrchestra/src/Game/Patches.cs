@@ -5,6 +5,7 @@ using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using StardewModdingAPI;
 using StardewValley;
+using StardewValley.TerrainFeatures;
 using StardewValley.Tools;
 using SObject = StardewValley.Object;
 
@@ -37,6 +38,36 @@ namespace JunimoOrchestra.Game
             harmony.Patch(
                 AccessTools.Method(typeof(SObject), nameof(SObject.placementAction)),
                 prefix: new HarmonyMethod(typeof(Patches), nameof(PlacementAction_Prefix)));
+            harmony.Patch(
+                AccessTools.Method(typeof(Flooring), nameof(Flooring.draw), new[] { typeof(SpriteBatch) }),
+                prefix: new HarmonyMethod(typeof(Patches), nameof(FlooringDraw_Prefix)));
+            harmony.Patch(
+                AccessTools.Constructor(typeof(CraftingRecipe), new[] { typeof(string), typeof(bool) }),
+                postfix: new HarmonyMethod(typeof(Patches), nameof(CraftingRecipe_Postfix)));
+        }
+
+        /// <summary>The Junimo track is drawn by <see cref="TrackFloor"/>: its prints, and hiding it.</summary>
+        private static bool FlooringDraw_Prefix(Flooring __instance, SpriteBatch spriteBatch, byte ___neighborMask)
+        {
+            if (__instance.whichFloor.Value != Conductor.TrackId)
+                return true;
+            try
+            {
+                TrackFloor.Draw(spriteBatch, mod.TrackSheet, __instance, ___neighborMask, mod.Config.HideTrack);
+                return false;
+            }
+            catch (Exception ex)
+            {
+                mod.Monitor.LogOnce($"Drawing the Junimo track failed: {ex}", LogLevel.Error);
+                return true;
+            }
+        }
+
+        /// <summary>A Junimo's recipe takes nothing (see <see cref="JunimoKinds.NoIngredients"/>).</summary>
+        private static void CraftingRecipe_Postfix(CraftingRecipe __instance)
+        {
+            if (JunimoKinds.FromItemId(__instance.name) != null)
+                __instance.recipeList.Clear();
         }
 
         /// <summary>A Junimo item is placed as a block (<see cref="Families.JunimoStart"/>) with its look; the stack it came
@@ -62,10 +93,15 @@ namespace JunimoOrchestra.Game
             }
         }
 
-        /// <summary>The player's own speed setting (<see cref="MoveSpeed"/>), outside cutscenes.</summary>
+        /// <summary>The player's own speed setting (<see cref="MoveSpeed"/>), outside cutscenes. On a track a conductor
+        /// stand has laid, the speed it was laid for instead, so the blocks' timing holds.</summary>
         private static void GetMovementSpeed_Postfix(Farmer __instance, ref float __result)
         {
-            if (MoveSpeed.Percent != 100 && __instance.IsLocalPlayer && !Game1.eventUp)
+            if (!__instance.IsLocalPlayer || Game1.eventUp || __result <= 0)
+                return;
+            if (mod.Conductor.TrackUnder(__instance) is { } track)
+                __result = track.Pace * track.Speed / 100f * (__instance.movementDirections.Count > 1 ? 0.707f : 1f);
+            else if (MoveSpeed.Percent != 100)
                 __result *= MoveSpeed.Percent / 100f;
         }
 
@@ -77,6 +113,13 @@ namespace JunimoOrchestra.Game
         {
             try
             {
+                if (Conductor.IsMachine(__instance))
+                {
+                    if (!justCheckingForActivity)
+                        mod.OnConductorActivated(__instance, who);
+                    __result = true;
+                    return false;
+                }
                 Family? family = BlockFamily(__instance);
                 if (family == null || __instance.isTemporarilyInvisible)
                     return true;
@@ -121,17 +164,33 @@ namespace JunimoOrchestra.Game
         {
             try
             {
-                if (BlockFamily(__instance) == null || t == null || t is MeleeWeapon || !t.isHeavyHitter() || __instance.isTemporarilyInvisible)
+                bool stand = Conductor.IsMachine(__instance);
+                if ((BlockFamily(__instance) == null && !stand) || t == null || t is MeleeWeapon || !t.isHeavyHitter() || __instance.isTemporarilyInvisible)
                     return true;
                 GameLocation? location = __instance.Location;
                 if (location == null)
                     return true;
                 Vector2 tile = __instance.TileLocation;
                 location.playSound("hammer", tile);
-                location.debris.Add(new Debris(__instance.getOne(), tile * 64f + new Vector2(32f, 32f)));
+                // A stand takes the blocks it laid with it: set down somewhere else, it couldn't reach them to clear them.
+                // It keeps its song. (One never opened has nothing to clear, and stays stackable with new ones.)
+                if (stand && __instance.modData.ContainsKey(ConductorSettings.ModDataKey))
+                {
+                    int cleared = mod.Conductor.Clear(location, __instance, ConductorSettings.Read(__instance));
+                    if (cleared > 0)
+                        Game1.addHUDMessage(new HUDMessage(mod.Names.T("conductor.cleared", new { count = cleared }), HUDMessage.newQuest_type));
+                }
+                Item dropped = __instance.getOne();
+                // a block in hand is the player's own, no longer part of the track a stand may clear
+                dropped.modData.Remove(Conductor.BlockKey);
+                dropped.modData.Remove(Conductor.FromKey);    // it answers to whoever steps beside it again
+                location.debris.Add(new Debris(dropped, tile * 64f + new Vector2(32f, 32f)));
                 __instance.performRemoveAction();
                 location.objects.Remove(tile);
-                mod.Player.StopBlock(location, tile);
+                if (stand)
+                    mod.Conductor.Invalidate();
+                else
+                    mod.Player.StopBlock(location, tile);
                 __result = false;
                 return false;
             }
@@ -145,7 +204,16 @@ namespace JunimoOrchestra.Game
         /// <summary>Blocks tuned differently shouldn't merge into one stack (picked-up blocks keep their tune).</summary>
         private static void CanStackWith_Postfix(Item __instance, ISalable other, ref bool __result)
         {
-            if (!__result || other is not Item item || BlockFamily(__instance) == null)
+            if (!__result || other is not Item item)
+                return;
+            if (Conductor.IsMachine(__instance))
+            {
+                __instance.modData.TryGetValue(ConductorSettings.ModDataKey, out string? standA);
+                item.modData.TryGetValue(ConductorSettings.ModDataKey, out string? standB);
+                __result = standA == standB;
+                return;
+            }
+            if (BlockFamily(__instance) == null)
                 return;
             __instance.modData.TryGetValue(BlockSettings.ModDataKey, out string? a);
             item.modData.TryGetValue(BlockSettings.ModDataKey, out string? b);

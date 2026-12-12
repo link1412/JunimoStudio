@@ -35,6 +35,8 @@ namespace JunimoOrchestra.Integrations
             api.AddBoolOption(mod.ModManifest, () => mod.Config.SpatialAudio, v => mod.Config.SpatialAudio = v, () => tr.Get("config.spatial"));
             api.AddBoolOption(mod.ModManifest, () => mod.Config.ShowLabels, v => mod.Config.ShowLabels = v, () => tr.Get("config.labels"));
             api.AddBoolOption(mod.ModManifest, () => mod.Config.NoteParticles, v => mod.Config.NoteParticles = v, () => tr.Get("config.particles"));
+            api.AddBoolOption(mod.ModManifest, () => mod.Config.HideTrack, v => mod.Config.HideTrack = v, () => tr.Get("config.hide-track"),
+                () => tr.Get("config.hide-track.tip"));
             api.AddBoolOption(mod.ModManifest, () => mod.Config.SimpleNotes, v => mod.Config.SimpleNotes = v, () => tr.Get("config.simple-notes"),
                 () => tr.Get("config.simple-notes.tip"));
             api.AddBoolOption(mod.ModManifest, () => mod.Config.AutoLearnRecipes, v => mod.Config.AutoLearnRecipes = v, () => tr.Get("config.auto-learn"));
@@ -48,6 +50,8 @@ namespace JunimoOrchestra.Integrations
                 () => tr.Get("config.speed-faster"), () => tr.Get("config.speed.tip"));
             api.AddKeybindList(mod.ModManifest, () => mod.Config.SpeedReset, v => mod.Config.SpeedReset = v,
                 () => tr.Get("config.speed-reset"));
+            api.AddKeybindList(mod.ModManifest, () => mod.Config.ShowNotes, v => mod.Config.ShowNotes = v,
+                () => tr.Get("config.show-notes"), () => tr.Get("config.show-notes.tip"));
         }
     }
 }
